@@ -239,7 +239,7 @@ function registerIpc() {
   handle('log:path', () => log.getLogFile());
   handle('clipboard:write', (text) => clipboard.writeText(log.clean(String(text ?? '').slice(0, 20000))));
   handle('report:open', async ({ title, description, includeLog } = {}) => {
-    const repo = (await github.defaultRepo()) || 'WolfGang-PRoxa/cv';
+    const repo = (await github.defaultRepo()) || 'WolfGang-PRoxa/cv-studio';
     const url = issueUrl(repo, {
       title: String(title || '').slice(0, 200),
       description: log.clean(String(description || '').slice(0, 3000)),

@@ -1,4 +1,4 @@
-// Journal de l'application : %APPDATA%\CV Studio\logs\cv.log (jamais dans le dossier synchronisé).
+// Journal de l'application : %APPDATA%\CV Studio\logs\cv-studio.log (jamais dans le dossier synchronisé).
 // Chaque ligne porte la date, le niveau et la version ; rotation à 1 Mo sur 3 fichiers ;
 // les secrets et le dossier personnel sont masqués avant l'écriture (voir log-core.js).
 
@@ -6,7 +6,7 @@ import { app } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 
-import { createLogFile, describe, formatLine, redact } from './log-core.js';
+import { adoptLegacyLogs, createLogFile, describe, formatLine, LOG_BASE, redact } from './log-core.js';
 
 let logFile = null;
 let home = '';
@@ -14,7 +14,9 @@ let home = '';
 /** Prépare le journal ; à appeler dès que le dossier userData est fixé. */
 export function initLogger() {
   home = os.homedir();
-  logFile = createLogFile({ dir: path.join(app.getPath('userData'), 'logs') });
+  const dir = path.join(app.getPath('userData'), 'logs');
+  adoptLegacyLogs(dir);
+  logFile = createLogFile({ dir });
   info(
     'app',
     `Démarrage de CV Studio ${app.getVersion()} (${app.isPackaged ? 'installée' : 'développement'}) — ` +
@@ -43,7 +45,7 @@ export function writeFromRenderer(level, scope, message) {
 }
 
 export function getLogFile() {
-  return logFile?.file || path.join(app.getPath('userData'), 'logs', 'cv.log');
+  return logFile?.file || path.join(app.getPath('userData'), 'logs', `${LOG_BASE}.log`);
 }
 
 export function getLogDir() {

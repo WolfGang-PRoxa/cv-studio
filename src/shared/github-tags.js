@@ -35,3 +35,15 @@ export function suggestTag(name, takenTags = []) {
   while (taken.has(`${stem}-v${n}`)) n += 1;
   return { tag: `${stem}-v${n}`, number: n };
 }
+
+/**
+ * Dépôt de publication enregistré dans les paramètres : le dépôt de l'application s'appelait
+ * « WolfGang-PRoxa/cv » avant la 0.10.0 ; il devient « WolfGang-PRoxa/cv-studio ». Tout autre
+ * dépôt est rendu tel quel.
+ */
+export function renamedAppRepo(value) {
+  const text = String(value || '').trim();
+  return /^(?:https?:\/\/github\.com\/)?WolfGang-PRoxa\/cv(?:\.git)?\/?$/i.test(text)
+    ? 'WolfGang-PRoxa/cv-studio'
+    : value;
+}

@@ -68,14 +68,14 @@ In long text fields:
 
 ## Installation
 
-1. Download `CV-Studio-Setup-<version>.exe` from the [Releases](https://github.com/WolfGang-PRoxa/cv/releases/latest) page.
+1. Download `CV-Studio-Setup-<version>.exe` from the [Releases](https://github.com/WolfGang-PRoxa/cv-studio/releases/latest) page.
 2. Run the installer. Since the app is not signed, Windows SmartScreen shows a warning: choose “More info” then “Run anyway”.
 
 The app is installed for the current user, without administrator rights.
 
 ## Updating
 
-At launch, the app checks GitHub releases, downloads the new version in the background and installs it on exit (or right away with “Redémarrer et installer”, restart and install). This can be turned off in the settings; you then just download and run the new installer from the [Releases](https://github.com/WolfGang-PRoxa/cv/releases/latest) page. What changed in each version is described in the [CHANGELOG](CHANGELOG.md).
+At launch, the app checks GitHub releases, downloads the new version in the background and installs it on exit (or right away with “Redémarrer et installer”, restart and install). This can be turned off in the settings; you then just download and run the new installer from the [Releases](https://github.com/WolfGang-PRoxa/cv-studio/releases/latest) page. What changed in each version is described in the [CHANGELOG](CHANGELOG.md).
 
 ## Data
 
@@ -94,7 +94,7 @@ A generated CV keeps a copy of the base as it was when it was created: changing 
 
 ### Error log
 
-The app writes its log to `%APPDATA%\CV Studio\logs\cv.log`, never to the synced folder. Each line holds the date, the level (`ERROR`, `WARN`, `INFO`), the app version and the part of the app concerned, for example `2026-12-06 14:05:09 ERROR v0.9.0 [commande export:pdf] …`. Past 1 MB, `cv.log` becomes `cv.1.log`, then `cv.2.log`; older lines are deleted. Tokens, authorization headers, encrypted values (`enc:…`), sensitive URL parameters (`code`, `state`, `token`…) and the user's home folder (replaced by `%USERPROFILE%`) are masked before anything is written.
+The app writes its log to `%APPDATA%\CV Studio\logs\cv-studio.log`, never to the synced folder. Each line holds the date, the level (`ERROR`, `WARN`, `INFO`), the app version and the part of the app concerned, for example `2026-12-06 14:05:09 ERROR v0.9.0 [commande export:pdf] …`. Past 1 MB, `cv-studio.log` becomes `cv-studio.1.log`, then `cv-studio.2.log`; older lines are deleted. Tokens, authorization headers, encrypted values (`enc:…`), sensitive URL parameters (`code`, `state`, `token`…) and the user's home folder (replaced by `%USERPROFILE%`) are masked before anything is written.
 
 Error messages for a real failure offer “Copier les détails” (copy details) and “Ouvrir le journal” (open the log). “Signaler un problème” in Settings › Help opens the GitHub “New issue” page of this repository, pre-filled with the version, Windows, the description and, if the box is ticked, the last 50 lines of the log: it only remains to review and submit it.
 
@@ -128,7 +128,7 @@ Releases are built and published by GitHub Actions (`.github/workflows/release.y
    npm run release
    ```
 
-5. Follow the “Release” workflow in the repository’s [Actions tab](https://github.com/WolfGang-PRoxa/cv/actions/workflows/release.yml).
+5. Follow the “Release” workflow in the repository’s [Actions tab](https://github.com/WolfGang-PRoxa/cv-studio/actions/workflows/release.yml).
 
 `npm run release` (`scripts/release.mjs`) builds nothing: it checks that the branch is `main`, that there are no local changes and that `main` is neither behind nor ahead of GitHub, that the version is in `X.Y.Z` format, that both changelogs have an entry for it, and that the `vX.Y.Z` tag exists neither locally nor on GitHub. It then runs `npm run check` and `npm test`, creates the annotated `vX.Y.Z` tag, pushes it and prints the link to the workflow.
 

@@ -2,12 +2,12 @@
 // consentement. Elle décrit ce que fait réellement le service : la garder à jour quand il change.
 
 const UPDATED = '2026-12-05';
-const CONTACT = 'https://github.com/WolfGang-PRoxa/cv/issues';
+const CONTACT = 'https://github.com/WolfGang-PRoxa/cv-studio/issues';
 
 const FR = `
 <h1>Règles de confidentialité</h1>
 <p class="muted">Service de synchronisation de CV Studio (cv.romainpiau.dev) · mise à jour le ${UPDATED}</p>
-<p>CV Studio est une application de bureau gratuite et open source (<a href="https://github.com/WolfGang-PRoxa/cv">github.com/WolfGang-PRoxa/cv</a>). Ce service ne sert qu'à une chose : retrouver vos CV sur chacun de vos ordinateurs, si vous activez la synchronisation par compte dans l'application.</p>
+<p>CV Studio est une application de bureau gratuite et open source (<a href="https://github.com/WolfGang-PRoxa/cv-studio">github.com/WolfGang-PRoxa/cv-studio</a>). Ce service ne sert qu'à une chose : retrouver vos CV sur chacun de vos ordinateurs, si vous activez la synchronisation par compte dans l'application.</p>
 <h2>Ce qui est conservé</h2>
 <ul>
 <li><strong>Votre identité de connexion</strong> : l'identifiant de votre compte GitHub ou Google, et son nom (login GitHub ou adresse e-mail Google), pour reconnaître votre compte.</li>
@@ -28,7 +28,7 @@ const FR = `
 const EN = `
 <h1>Privacy policy</h1>
 <p class="muted">CV Studio sync service (cv.romainpiau.dev) · updated ${UPDATED}</p>
-<p>CV Studio is a free, open source desktop app (<a href="https://github.com/WolfGang-PRoxa/cv">github.com/WolfGang-PRoxa/cv</a>). This service has one purpose: finding your CVs on each of your computers, if you turn on account sync in the app.</p>
+<p>CV Studio is a free, open source desktop app (<a href="https://github.com/WolfGang-PRoxa/cv-studio">github.com/WolfGang-PRoxa/cv-studio</a>). This service has one purpose: finding your CVs on each of your computers, if you turn on account sync in the app.</p>
 <h2>What is stored</h2>
 <ul>
 <li><strong>Your sign-in identity</strong>: the ID of your GitHub or Google account and its name (GitHub login or Google email address), to recognize your account.</li>

@@ -7,7 +7,7 @@ import util from 'node:util';
 
 export const LEVELS = ['ERROR', 'WARN', 'INFO'];
 export const MAX_BYTES = 1024 * 1024;
-/** Fichiers conservés au total : cv.log, cv.1.log, cv.2.log. */
+/** Fichiers conservés au total : cv-studio.log, cv-studio.1.log, cv-studio.2.log. */
 export const FILE_COUNT = 3;
 const MAX_MESSAGE = 8000;
 
@@ -86,17 +86,37 @@ export function formatLine({ date = new Date(), level = 'INFO', version = '?', s
   return `${formatDate(date)} ${level.padEnd(5)} v${version}${where} ${text}\n`;
 }
 
-/** Nom du fichier de rang `index` : cv.log, cv.1.log, cv.2.log… */
+/** Nom du fichier de rang `index` : cv-studio.log, cv-studio.1.log, cv-studio.2.log… */
 export function rotatedName(base, index) {
   return index === 0 ? `${base}.log` : `${base}.${index}.log`;
 }
 
 /**
- * Fichier journal avec rotation : au-delà de `maxBytes`, cv.log devient cv.1.log, cv.1.log
- * devient cv.2.log, et le plus ancien est supprimé. Écriture synchrone, pour que la dernière
+ * Fichier journal avec rotation : au-delà de `maxBytes`, cv-studio.log devient cv-studio.1.log,
+ * qui devient cv-studio.2.log, et le plus ancien est supprimé. Écriture synchrone, pour que la dernière
  * ligne soit sur le disque même si l'application s'arrête brutalement juste après.
  */
-export function createLogFile({ dir, base = 'cv', maxBytes = MAX_BYTES, files = FILE_COUNT }) {
+/** Nom des fichiers du journal (cv.log avant la 0.10.0, quand le dépôt s'appelait « cv »). */
+export const LOG_BASE = 'cv-studio';
+const LEGACY_BASE = 'cv';
+
+/**
+ * Reprend le journal d'avant la 0.10.0 : cv.log, cv.1.log et cv.2.log deviennent cv-studio.log,
+ * cv-studio.1.log et cv-studio.2.log, pour garder l'historique. Ne fait rien si le nouveau
+ * journal existe déjà.
+ */
+export function adoptLegacyLogs(dir, { from = LEGACY_BASE, to = LOG_BASE, files = FILE_COUNT } = {}) {
+  if (fs.existsSync(path.join(dir, rotatedName(to, 0)))) return;
+  for (let index = 0; index < files; index++) {
+    try {
+      fs.renameSync(path.join(dir, rotatedName(from, index)), path.join(dir, rotatedName(to, index)));
+    } catch {
+      // Fichier absent : rien à reprendre à ce rang.
+    }
+  }
+}
+
+export function createLogFile({ dir, base = LOG_BASE, maxBytes = MAX_BYTES, files = FILE_COUNT }) {
   const file = path.join(dir, rotatedName(base, 0));
   let size = null;
 
@@ -138,7 +158,7 @@ export function createLogFile({ dir, base = 'cv', maxBytes = MAX_BYTES, files = 
         return false;
       }
     },
-    /** Les `count` dernières lignes (cv.log, complété par cv.1.log s'il est trop court). */
+    /** Les `count` dernières lignes (cv-studio.log, complété par cv-studio.1.log s'il est trop court). */
     tail(count) {
       const lines = [];
       for (let index = 0; index < files && lines.length < count; index++) {

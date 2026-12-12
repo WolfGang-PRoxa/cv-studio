@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { createLogFile, describe as describeValue, formatLine, redact } from '../src/main/log-core.js';
+import { adoptLegacyLogs, createLogFile, describe as describeValue, formatLine, redact } from '../src/main/log-core.js';
 
 describe('formatLine', () => {
   test('date, niveau, version et partie de l’application', () => {
@@ -71,29 +71,29 @@ describe('redact', () => {
 describe('createLogFile', () => {
   const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cv-log-'));
 
-  test('écrit dans logs/cv.log en créant le dossier', () => {
+  test('écrit dans logs/cv-studio.log en créant le dossier', () => {
     const dir = path.join(tmp(), 'logs');
     const log = createLogFile({ dir });
     assert.equal(log.write('une ligne\n'), true);
-    assert.equal(fs.readFileSync(path.join(dir, 'cv.log'), 'utf8'), 'une ligne\n');
+    assert.equal(fs.readFileSync(path.join(dir, 'cv-studio.log'), 'utf8'), 'une ligne\n');
   });
 
   test('rotation : 3 fichiers au plus, le plus ancien est supprimé', () => {
     const dir = tmp();
     const log = createLogFile({ dir, maxBytes: 20 });
     for (let index = 1; index <= 6; index++) log.write(`ligne ${index} ......\n`); // 15 octets chacune
-    assert.deepEqual(fs.readdirSync(dir).sort(), ['cv.1.log', 'cv.2.log', 'cv.log']);
-    assert.equal(fs.readFileSync(path.join(dir, 'cv.log'), 'utf8'), 'ligne 6 ......\n');
-    assert.equal(fs.readFileSync(path.join(dir, 'cv.1.log'), 'utf8'), 'ligne 5 ......\n');
-    assert.equal(fs.readFileSync(path.join(dir, 'cv.2.log'), 'utf8'), 'ligne 4 ......\n');
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['cv-studio.1.log', 'cv-studio.2.log', 'cv-studio.log']);
+    assert.equal(fs.readFileSync(path.join(dir, 'cv-studio.log'), 'utf8'), 'ligne 6 ......\n');
+    assert.equal(fs.readFileSync(path.join(dir, 'cv-studio.1.log'), 'utf8'), 'ligne 5 ......\n');
+    assert.equal(fs.readFileSync(path.join(dir, 'cv-studio.2.log'), 'utf8'), 'ligne 4 ......\n');
   });
 
   test('reprend la taille d’un journal existant', () => {
     const dir = tmp();
-    fs.writeFileSync(path.join(dir, 'cv.log'), 'x'.repeat(18));
+    fs.writeFileSync(path.join(dir, 'cv-studio.log'), 'x'.repeat(18));
     createLogFile({ dir, maxBytes: 20 }).write('suite\n');
-    assert.equal(fs.readFileSync(path.join(dir, 'cv.log'), 'utf8'), 'suite\n');
-    assert.equal(fs.readFileSync(path.join(dir, 'cv.1.log'), 'utf8'), 'x'.repeat(18));
+    assert.equal(fs.readFileSync(path.join(dir, 'cv-studio.log'), 'utf8'), 'suite\n');
+    assert.equal(fs.readFileSync(path.join(dir, 'cv-studio.1.log'), 'utf8'), 'x'.repeat(18));
   });
 
   test('dernières lignes, complétées par le fichier précédent', () => {
@@ -102,5 +102,24 @@ describe('createLogFile', () => {
     for (let index = 1; index <= 5; index++) log.write(`ligne ${index}\n`); // 8 octets : 2 par fichier
     assert.deepEqual(log.tail(3), ['ligne 3', 'ligne 4', 'ligne 5']);
     assert.deepEqual(log.tail(50), ['ligne 1', 'ligne 2', 'ligne 3', 'ligne 4', 'ligne 5']);
+  });
+
+  test('reprend le journal d’avant la 0.10.0 (cv.log)', () => {
+    const dir = tmp();
+    fs.writeFileSync(path.join(dir, 'cv.log'), 'récent\n');
+    fs.writeFileSync(path.join(dir, 'cv.1.log'), 'ancien\n');
+    adoptLegacyLogs(dir);
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['cv-studio.1.log', 'cv-studio.log']);
+    createLogFile({ dir }).write('suite\n');
+    assert.equal(fs.readFileSync(path.join(dir, 'cv-studio.log'), 'utf8'), 'récent\nsuite\n');
+  });
+
+  test('ne touche pas à un ancien journal si le nouveau existe déjà', () => {
+    const dir = tmp();
+    fs.writeFileSync(path.join(dir, 'cv-studio.log'), 'nouveau\n');
+    fs.writeFileSync(path.join(dir, 'cv.log'), 'ancien\n');
+    adoptLegacyLogs(dir);
+    assert.equal(fs.readFileSync(path.join(dir, 'cv-studio.log'), 'utf8'), 'nouveau\n');
+    assert.equal(fs.existsSync(path.join(dir, 'cv.log')), true);
   });
 });

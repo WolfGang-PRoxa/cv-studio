@@ -8,6 +8,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Unreleased]
 
+### Modifications
+
+- Le dépôt s'appelle maintenant `WolfGang-PRoxa/cv-studio` (anciennement `cv`) : mises à jour, « Signaler un problème » et liens du service de synchronisation y mènent. Les copies installées continuent de se mettre à jour, GitHub redirigeant l'ancien nom. Un poste qui publie ses CV dans `WolfGang-PRoxa/cv` passe tout seul au nouveau nom.
+- Le journal des erreurs s'appelle maintenant `cv-studio.log` (`cv-studio.1.log`, `cv-studio.2.log`) ; les anciens fichiers `cv.log` sont renommés au premier lancement, leur historique est gardé.
+
 ### Corrections
 
 - Aperçu : le bouton jour / nuit de la barre d'outils de l'aperçu et celui de la page du CV restent accordés ; basculer sur la page met à jour la barre d'outils, et l'aperçu suivant garde ce choix.

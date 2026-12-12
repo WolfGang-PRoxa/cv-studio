@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { slugify, suggestTag, validateCvTag } from '../src/shared/github-tags.js';
+import { renamedAppRepo, slugify, suggestTag, validateCvTag } from '../src/shared/github-tags.js';
 
 describe('slugify', () => {
   it('removes accents and punctuation', () => {
@@ -47,6 +47,24 @@ describe('validateCvTag', () => {
   it('rejects app versions and invalid git refs', () => {
     for (const tag of ['v0.2.0', 'cv/a', 'cv-a b', 'cv-a..b', 'cv-a.lock', 'cv-a.', '']) {
       assert.equal(typeof validateCvTag(tag), 'string', tag);
+    }
+  });
+});
+
+describe('renamedAppRepo', () => {
+  it('moves the old app repository to cv-studio', () => {
+    for (const old of [
+      'WolfGang-PRoxa/cv',
+      'wolfgang-proxa/CV',
+      'https://github.com/WolfGang-PRoxa/cv.git',
+      ' WolfGang-PRoxa/cv/ ',
+    ]) {
+      assert.equal(renamedAppRepo(old), 'WolfGang-PRoxa/cv-studio');
+    }
+  });
+  it('keeps any other repository', () => {
+    for (const other of ['', 'WolfGang-PRoxa/cv-studio', 'WolfGang-PRoxa/cvs', 'someone/cv']) {
+      assert.equal(renamedAppRepo(other), other);
     }
   });
 });

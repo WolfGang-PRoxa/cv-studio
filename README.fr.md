@@ -68,14 +68,14 @@ Dans les champs de texte long :
 
 ## Installation
 
-1. Télécharger `CV-Studio-Setup-<version>.exe` depuis la page [Releases](https://github.com/WolfGang-PRoxa/cv/releases/latest).
+1. Télécharger `CV-Studio-Setup-<version>.exe` depuis la page [Releases](https://github.com/WolfGang-PRoxa/cv-studio/releases/latest).
 2. Lancer l'installeur. L'application n'étant pas signée, Windows SmartScreen affiche un avertissement : choisir « Informations complémentaires » puis « Exécuter quand même ».
 
 L'installation se fait pour l'utilisateur courant, sans droits administrateur.
 
 ## Mise à jour
 
-Au lancement, l'application vérifie les releases GitHub, télécharge la nouvelle version en arrière-plan et l'installe à la fermeture (ou tout de suite avec « Redémarrer et installer »). Ce comportement se désactive dans les paramètres ; il suffit alors de télécharger et lancer le nouvel installeur depuis la page [Releases](https://github.com/WolfGang-PRoxa/cv/releases/latest). Les nouveautés de chaque version sont décrites dans le [CHANGELOG](CHANGELOG.fr.md).
+Au lancement, l'application vérifie les releases GitHub, télécharge la nouvelle version en arrière-plan et l'installe à la fermeture (ou tout de suite avec « Redémarrer et installer »). Ce comportement se désactive dans les paramètres ; il suffit alors de télécharger et lancer le nouvel installeur depuis la page [Releases](https://github.com/WolfGang-PRoxa/cv-studio/releases/latest). Les nouveautés de chaque version sont décrites dans le [CHANGELOG](CHANGELOG.fr.md).
 
 ## Données
 
@@ -94,7 +94,7 @@ Un CV généré conserve une copie de la base au moment de sa création : modifi
 
 ### Journal des erreurs
 
-L'application écrit son journal dans `%APPDATA%\CV Studio\logs\cv.log`, jamais dans le dossier synchronisé. Chaque ligne indique la date, le niveau (`ERROR`, `WARN`, `INFO`), la version de l'application et la partie concernée, par exemple `2026-12-06 14:05:09 ERROR v0.9.0 [commande export:pdf] …`. Au-delà de 1 Mo, `cv.log` devient `cv.1.log`, puis `cv.2.log` ; les lignes plus anciennes sont supprimées. Les jetons, en-têtes d'autorisation, valeurs chiffrées (`enc:…`), paramètres sensibles des adresses (`code`, `state`, `token`…) et le dossier personnel de l'utilisateur (remplacé par `%USERPROFILE%`) sont masqués avant toute écriture.
+L'application écrit son journal dans `%APPDATA%\CV Studio\logs\cv-studio.log`, jamais dans le dossier synchronisé. Chaque ligne indique la date, le niveau (`ERROR`, `WARN`, `INFO`), la version de l'application et la partie concernée, par exemple `2026-12-06 14:05:09 ERROR v0.9.0 [commande export:pdf] …`. Au-delà de 1 Mo, `cv-studio.log` devient `cv-studio.1.log`, puis `cv-studio.2.log` ; les lignes plus anciennes sont supprimées. Les jetons, en-têtes d'autorisation, valeurs chiffrées (`enc:…`), paramètres sensibles des adresses (`code`, `state`, `token`…) et le dossier personnel de l'utilisateur (remplacé par `%USERPROFILE%`) sont masqués avant toute écriture.
 
 Les messages d'erreur d'un vrai échec proposent « Copier les détails » et « Ouvrir le journal ». « Signaler un problème », dans Paramètres › Aide, ouvre la page « New issue » de ce dépôt sur GitHub, déjà remplie avec la version, Windows, la description et, si la case est cochée, les 50 dernières lignes du journal : il reste à la relire et à la valider.
 
@@ -128,7 +128,7 @@ Les releases sont construites et publiées par GitHub Actions (`.github/workflow
    npm run release
    ```
 
-5. Suivre le workflow « Release » dans l'[onglet Actions](https://github.com/WolfGang-PRoxa/cv/actions/workflows/release.yml) du dépôt.
+5. Suivre le workflow « Release » dans l'[onglet Actions](https://github.com/WolfGang-PRoxa/cv-studio/actions/workflows/release.yml) du dépôt.
 
 `npm run release` (`scripts/release.mjs`) ne construit rien : il vérifie que la branche est `main`, qu'il ne reste aucune modification locale et que `main` n'a ni retard ni avance sur GitHub, que la version est au format `X.Y.Z`, que les deux journaux des modifications ont une entrée pour elle, et que le tag `vX.Y.Z` n'existe ni en local ni sur GitHub. Il lance ensuite `npm run check` et `npm test`, crée le tag annoté `vX.Y.Z`, l'envoie et affiche le lien vers le workflow.
 

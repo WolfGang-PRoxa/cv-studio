@@ -9,6 +9,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { renamedAppRepo } from '../shared/github-tags.js';
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const SHARED_DIR = path.join(here, '..', 'shared');
 const BUNDLED_BASE = path.join(SHARED_DIR, 'cv', 'sample-cv.json');
@@ -146,7 +148,7 @@ export async function readSettings() {
   return {
     ...DEFAULT_SETTINGS,
     ...stored,
-    github: { ...DEFAULT_SETTINGS.github, ...(stored.github || {}) },
+    github: { ...DEFAULT_SETTINGS.github, ...(stored.github || {}), repo: renamedAppRepo(stored.github?.repo || '') },
     sync: { ...DEFAULT_SETTINGS.sync, ...(stored.sync || {}) },
     window: {
       ...DEFAULT_SETTINGS.window,

@@ -27,8 +27,8 @@ describe('signalement', () => {
   });
 
   test('adresse « New issue » du dépôt, titre par défaut', () => {
-    const url = new URL(issueUrl('WolfGang-PRoxa/cv', input));
-    assert.equal(url.origin + url.pathname, 'https://github.com/WolfGang-PRoxa/cv/issues/new');
+    const url = new URL(issueUrl('WolfGang-PRoxa/cv-studio', input));
+    assert.equal(url.origin + url.pathname, 'https://github.com/WolfGang-PRoxa/cv-studio/issues/new');
     assert.equal(url.searchParams.get('title'), 'Problème dans CV Studio');
     assert.match(url.searchParams.get('body'), /0\.9\.0/);
   });

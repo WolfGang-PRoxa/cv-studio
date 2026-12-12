@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The repository is now `WolfGang-PRoxa/cv-studio` (formerly `cv`): updates, “Report a problem” and the links of the sync service point to it. Installed copies keep updating, since GitHub redirects the old name. A computer that publishes CVs to `WolfGang-PRoxa/cv` switches to the new name by itself.
+- The error log is now `cv-studio.log` (`cv-studio.1.log`, `cv-studio.2.log`); the previous `cv.log` files are renamed at the first launch, so their history is kept.
+
 ### Fixed
 
 - Preview: the day/night button of the preview toolbar and the one on the CV page now stay in step; switching on the page updates the toolbar, and the next preview keeps that choice.
