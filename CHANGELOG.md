@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - English interface, with French always available: Settings › Language switches between them at any time. A new install asks for the language at the first launch (the system language is suggested); a computer that already used CV Studio stays in French without being asked. Dates follow the British format in English (day/month). The error log is written in the chosen language.
 - English sample CV for a new install in English.
+- Sync service 1.2.0: home page and privacy policy in English, with French versions at `/fr` and `/fr/privacy`; sign-in pages and error messages in English.
 - The fixed texts of a CV (copy and download buttons, day/night mode, detail window, accessibility labels) follow the CV's own language (its “Document language” field), not the app's: an English CV stays fully in English.
 
 ### Changed

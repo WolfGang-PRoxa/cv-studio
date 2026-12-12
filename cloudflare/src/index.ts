@@ -30,7 +30,7 @@
 // poste et les données synchronisées. L'accès obtenu pendant la connexion sert une seule fois, à lire l'identité du
 // compte, puis il est révoqué.
 
-import { privacyPage } from './privacy.ts';
+import { homePage, privacyPage } from './privacy.ts';
 import {
   accountId,
   accountIdValid,
@@ -68,7 +68,7 @@ export interface Env {
 }
 
 const SERVICE = 'cv-sync';
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const RETENTION_DAYS = 30;
@@ -103,7 +103,7 @@ const PROVIDER_NAMES: Record<Provider, string> = { github: 'GitHub', google: 'Go
 function page(title: string, text: string, status = 400): Response {
   const escape = (s: string) =>
     s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
-  const html = `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>CV Studio</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef3f8;color:#17263a;
 font:16px system-ui,'Segoe UI',sans-serif}main{max-width:32rem;margin:24px;padding:28px 32px;border-radius:18px;background:#fff;
 box-shadow:0 12px 40px rgba(21,59,120,.12)}h1{margin:0 0 12px;color:#153b78;font-size:1.3rem}p{margin:0;line-height:1.5}</style>
@@ -126,16 +126,16 @@ async function startSignIn(url: URL, env: Env): Promise<Response> {
   const provider = url.searchParams.get('provider') || 'github';
   if (!providerValid(provider) || !providers(env).includes(provider) || !env.STATE_SECRET)
     return page(
-      'Connexion indisponible',
+      'Sign-in unavailable',
       providerValid(provider)
-        ? `La connexion avec ${PROVIDER_NAMES[provider]} n'est pas encore configurée sur le service de synchronisation.`
-        : 'Fournisseur de connexion inconnu.',
+        ? `Signing in with ${PROVIDER_NAMES[provider]} is not set up on the sync service yet.`
+        : 'Unknown sign-in provider.',
       503,
     );
   const port = Number(url.searchParams.get('port'));
   const nonce = url.searchParams.get('nonce');
   if (!portValid(port) || !nonceValid(nonce))
-    return page('Connexion impossible', 'Demande de connexion invalide : relancez la connexion depuis CV Studio.');
+    return page('Sign-in failed', 'Invalid sign-in request: start signing in again from CV Studio.');
   const state = await signState(
     { provider, port, nonce, device: deviceName(url.searchParams.get('device')), expire: Date.now() + 10 * MINUTE },
     env.STATE_SECRET,
@@ -189,9 +189,9 @@ async function startLink(req: Request, url: URL, env: Env, s: Session): Promise<
     device?: unknown;
   } | null;
   if (!body || !providerValid(body.provider) || !portValid(body.port) || !nonceValid(body.nonce))
-    return failure(400, 'Demande invalide.');
+    return failure(400, 'Invalid request.');
   if (!providers(env).includes(body.provider) || !env.STATE_SECRET)
-    return failure(503, `La connexion avec ${PROVIDER_NAMES[body.provider]} n'est pas disponible.`);
+    return failure(503, `Signing in with ${PROVIDER_NAMES[body.provider]} is not available.`);
   const state = await signState(
     {
       provider: body.provider,
@@ -224,7 +224,7 @@ async function githubIdentity(code: string, url: URL, env: Env, ctx: ExecutionCo
     }),
   });
   const token = (await response.json().catch(() => ({}))) as { access_token?: string; error_description?: string };
-  if (!token.access_token) throw new Error(token.error_description || 'GitHub a refusé la connexion.');
+  if (!token.access_token) throw new Error(token.error_description || 'GitHub refused the sign-in.');
   const access = token.access_token;
   const answer = await fetch('https://api.github.com/user', {
     headers: { Authorization: `Bearer ${access}`, Accept: 'application/vnd.github+json', 'User-Agent': SERVICE },
@@ -243,7 +243,7 @@ async function githubIdentity(code: string, url: URL, env: Env, ctx: ExecutionCo
     }).catch(() => {}),
   );
   if (!answer.ok || typeof user.id !== 'number' || typeof user.login !== 'string')
-    throw new Error("GitHub n'a pas donné l'identité du compte.");
+    throw new Error('GitHub did not give the account identity.');
   return { id: accountId('github', user.id), name: user.login };
 }
 
@@ -273,9 +273,9 @@ async function googleIdentityFromCode(code: string, url: URL, env: Env, ctx: Exe
         body: new URLSearchParams({ token: token.access_token }),
       }).catch(() => {}),
     );
-  if (!response.ok || !token.id_token) throw new Error(token.error_description || 'Google a refusé la connexion.');
+  if (!response.ok || !token.id_token) throw new Error(token.error_description || 'Google refused the sign-in.');
   const identity = googleIdentity(token.id_token, env.GOOGLE_CLIENT_ID as string);
-  if (!identity) throw new Error("Google n'a pas donné l'identité du compte.");
+  if (!identity) throw new Error('Google did not give the account identity.');
   return { id: accountId('google', identity.id), name: identity.name };
 }
 
@@ -330,14 +330,11 @@ async function openSession(
 async function signInCallback(provider: Provider, url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
   const state = await readState(url.searchParams.get('state'), env.STATE_SECRET);
   if (!state || state.provider !== provider)
-    return page(
-      'Connexion expirée',
-      'Cette demande de connexion a expiré ou est invalide : relancez-la depuis CV Studio.',
-    );
+    return page('Sign-in expired', 'This sign-in request has expired or is invalid: start it again from CV Studio.');
   if (url.searchParams.get('error'))
     return page(
-      'Connexion annulée',
-      `L'autorisation a été refusée sur ${PROVIDER_NAMES[provider]}. Vous pouvez relancer la connexion depuis CV Studio.`,
+      'Sign-in cancelled',
+      `Authorization was denied on ${PROVIDER_NAMES[provider]}. You can sign in again from CV Studio.`,
     );
   const code = url.searchParams.get('code');
   const test = env.TEST === '1' && !configured(env).includes(provider) && code?.match(/^test-(\d{1,6})$/);
@@ -347,7 +344,7 @@ async function signInCallback(provider: Provider, url: URL, env: Env, ctx: Execu
     return finishSignIn(env, { id, name: `essai-${n}` }, state);
   }
   if (!code || !configured(env).includes(provider))
-    return page('Connexion impossible', `${PROVIDER_NAMES[provider]} n'a pas renvoyé de code d'autorisation.`);
+    return page('Sign-in failed', `${PROVIDER_NAMES[provider]} did not return an authorization code.`);
   let identity: Identity;
   try {
     identity =
@@ -355,7 +352,7 @@ async function signInCallback(provider: Provider, url: URL, env: Env, ctx: Execu
         ? await githubIdentity(code, url, env, ctx)
         : await googleIdentityFromCode(code, url, env, ctx);
   } catch (e) {
-    return page('Connexion impossible', (e as Error).message, 502);
+    return page('Sign-in failed', (e as Error).message, 502);
   }
   return finishSignIn(env, identity, state);
 }
@@ -368,8 +365,7 @@ async function finishSignIn(env: Env, identity: Identity, state: State): Promise
   if (state.link) session = { token: '', device: '', account: state.link };
   else {
     const opened = await openSession(env, identity, state.device);
-    if ('blocked' in opened)
-      return page('Compte bloqué', `Ce compte ne peut pas utiliser la synchronisation : ${opened.blocked}`, 403);
+    if ('blocked' in opened) return page('Account blocked', `This account cannot use sync: ${opened.blocked}`, 403);
     session = opened;
   }
   const exchange = random(24);
@@ -446,13 +442,13 @@ async function attachIdentity(env: Env, account: string, identity: Identity): Pr
     return null;
   }
   if (known.blocked)
-    return failure(403, `Ce compte ${name} est relié à un compte bloqué : il ne peut pas être ajouté.`, {
+    return failure(403, `This ${name} account is linked to a blocked account: it cannot be added.`, {
       code: 'blocked',
     });
   if ((await itemCount(env, known.account)) > 0)
     return failure(
       409,
-      `Ce compte ${name} (${identity.name}) mène déjà à un autre compte CV Studio qui contient des données : il ne peut pas être ajouté à celui-ci.`,
+      `This ${name} account (${identity.name}) already leads to another CV Studio account that contains data: it cannot be added to this one.`,
       { code: 'identity-used' },
     );
   // L'autre compte est vide : il disparaît, ses identités et ses postes rejoignent ce compte.
@@ -467,7 +463,7 @@ async function attachIdentity(env: Env, account: string, identity: Identity): Pr
 
 async function exchangeCode(req: Request, env: Env): Promise<Response> {
   const body = (await req.json().catch(() => null)) as { code?: unknown; nonce?: unknown } | null;
-  if (!body || typeof body.code !== 'string' || !nonceValid(body.nonce)) return failure(400, 'Demande invalide.');
+  if (!body || typeof body.code !== 'string' || !nonceValid(body.nonce)) return failure(400, 'Invalid request.');
   const key = await sha256(body.code);
   const row = await env.DB.prepare(
     'SELECT s.nonce, s.token, s.device, s.expire, s.identity, s.identity_name, d.name AS device_name, s.account, a.name AS account_name FROM sign_ins s LEFT JOIN devices d ON d.id = s.device LEFT JOIN accounts a ON a.id = s.account WHERE s.code = ?',
@@ -486,14 +482,14 @@ async function exchangeCode(req: Request, env: Env): Promise<Response> {
     }>();
   await env.DB.prepare('DELETE FROM sign_ins WHERE code = ?').bind(key).run();
   if (!row || !equal(row.nonce, body.nonce) || row.expire < now())
-    return failure(400, 'Code de connexion inconnu ou expiré : relancez la connexion.');
+    return failure(400, 'Unknown or expired sign-in code: sign in again.');
   // Connexion commencée avant la table des identités : le compte porte l'identifiant de son identité.
   const identity = { id: row.identity || row.account, name: row.identity_name || row.account_name || '' };
   if (!row.token) {
     // Liaison : seul le poste connecté au compte qui l'a demandée peut la terminer.
     const s = await session(req, env);
     if (s instanceof Response) return s;
-    if (s.account !== row.account) return failure(400, 'Code de connexion inconnu ou expiré : relancez la connexion.');
+    if (s.account !== row.account) return failure(400, 'Unknown or expired sign-in code: sign in again.');
     const refused = await attachIdentity(env, s.account, identity);
     if (refused) return refused;
     return json({
@@ -512,9 +508,9 @@ async function exchangeCode(req: Request, env: Env): Promise<Response> {
 /** Retire une identité du compte ; la dernière reste (le compte ne serait plus joignable). */
 async function detachIdentity(id: string, env: Env, s: Session): Promise<Response> {
   const list = await identitiesOf(env, s.account);
-  if (!list.some((i) => i.id === id)) return failure(404, 'Identité inconnue pour ce compte.');
+  if (!list.some((i) => i.id === id)) return failure(404, 'Unknown identity for this account.');
   if (list.length < 2)
-    return failure(409, 'C’est la seule façon de se connecter à ce compte : elle ne peut pas être retirée.', {
+    return failure(409, 'This is the only way to sign in to this account: it cannot be removed.', {
       code: 'last-identity',
     });
   await env.DB.prepare('DELETE FROM identities WHERE id = ? AND account = ?').bind(id, s.account).run();
@@ -532,15 +528,18 @@ interface Session {
 
 async function session(req: Request, env: Env): Promise<Session | Response> {
   const m = (req.headers.get('Authorization') || '').match(/^Bearer\s+(\S+)$/);
-  if (!m) return failure(401, 'Connexion requise.', { code: 'signin' });
+  if (!m) return failure(401, 'Sign-in required.', { code: 'signin' });
   const row = await env.DB.prepare(
     'SELECT d.id, d.seen, a.id AS account, a.name, a.quota, a.blocked FROM devices d JOIN accounts a ON a.id = d.account WHERE d.token = ?',
   )
     .bind(await sha256(m[1]))
     .first<{ id: string; seen: string; account: string; name: string; quota: number | null; blocked: string | null }>();
-  if (!row) return failure(401, 'Ce poste a été déconnecté du service de synchronisation.', { code: 'signin' });
+  if (!row) return failure(401, 'This computer was disconnected from the sync service.', { code: 'signin' });
   if (row.blocked)
-    return failure(403, `Ce compte ne peut plus utiliser la synchronisation : ${row.blocked}`, { code: 'blocked' });
+    return failure(403, `This account can no longer use sync: ${row.blocked}`, {
+      code: 'blocked',
+      reason: row.blocked,
+    });
   if (Date.now() - Date.parse(row.seen) > 60 * MINUTE) {
     const when = now();
     await env.DB.batch([
@@ -597,7 +596,7 @@ async function blob(hash: string, env: Env, s: Session): Promise<Response> {
     .bind(s.account, hash)
     .first();
   const object = known ? await env.DATA.get(contentKey(s.account, hash)) : null;
-  if (!object) return failure(404, 'Contenu introuvable.');
+  if (!object) return failure(404, 'Content not found.');
   return new Response(object.body, {
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Hash': hash },
   });
@@ -646,22 +645,22 @@ const conflict = async (env: Env, s: Session, key: string) => {
   const current = await env.DB.prepare('SELECT hash FROM items WHERE account = ? AND key = ?')
     .bind(s.account, key)
     .first<{ hash: string }>();
-  return failure(409, 'Cet élément a changé sur le service depuis la dernière synchronisation de ce poste.', {
+  return failure(409, 'This element changed on the service since this computer last synced.', {
     code: 'conflict',
     current: current?.hash ?? null,
   });
 };
 
 const tooLarge = (max: number) =>
-  failure(413, `Élément trop lourd (${Math.round(max / 1024 ** 2)} Mo au plus).`, { code: 'size' });
+  failure(413, `Element too large (${Math.round(max / 1024 ** 2)} MB at most).`, { code: 'size' });
 
 async function putItem(req: Request, url: URL, env: Env, s: Session): Promise<Response> {
   const key = url.searchParams.get('key');
   const base = url.searchParams.get('base') ?? '';
   const hash = url.searchParams.get('hash');
-  if (!itemKeyValid(key)) return failure(400, 'Clé d’élément refusée.');
-  if (base && !hashValid(base)) return failure(400, 'Empreinte de base invalide.');
-  if (!hashValid(hash)) return failure(400, 'Empreinte invalide.');
+  if (!itemKeyValid(key)) return failure(400, 'Element key refused.');
+  if (base && !hashValid(base)) return failure(400, 'Invalid base hash.');
+  if (!hashValid(hash)) return failure(400, 'Invalid hash.');
   const max = Number(env.MAX_SIZE) || 60 * 1024 ** 2;
   if (Number(req.headers.get('Content-Length')) > max) return tooLarge(max);
 
@@ -672,10 +671,10 @@ async function putItem(req: Request, url: URL, env: Env, s: Session): Promise<Re
 
   const data = await req.arrayBuffer();
   if (data.byteLength > max) return tooLarge(max);
-  if ((await sha256(data)) !== hash) return failure(400, "Le contenu reçu ne correspond pas à l'empreinte.");
+  if ((await sha256(data)) !== hash) return failure(400, 'The content received does not match its hash.');
   const free = s.quota - (await used(env, s.account)) + (current?.size ?? 0);
   if (data.byteLength > free)
-    return failure(413, "L'espace de synchronisation de ce compte est plein.", { code: 'quota', quota: s.quota });
+    return failure(413, 'The sync space of this account is full.', { code: 'quota', quota: s.quota });
 
   const stored = await env.DB.prepare('SELECT 1 AS ok FROM contents WHERE account = ? AND hash = ?')
     .bind(s.account, hash)
@@ -696,8 +695,8 @@ async function putItem(req: Request, url: URL, env: Env, s: Session): Promise<Re
 async function deleteItem(url: URL, env: Env, s: Session): Promise<Response> {
   const key = url.searchParams.get('key');
   const base = url.searchParams.get('base') ?? '';
-  if (!itemKeyValid(key)) return failure(400, 'Clé d’élément refusée.');
-  if (!hashValid(base)) return failure(400, 'Empreinte de base invalide.');
+  if (!itemKeyValid(key)) return failure(400, 'Element key refused.');
+  if (!hashValid(base)) return failure(400, 'Invalid base hash.');
   const version = await link(env, s, key, base, null, 0);
   if (version === null) return conflict(env, s, key);
   return json({ key, hash: null, version });
@@ -711,7 +710,7 @@ function isAdmin(req: Request, env: Env): boolean {
 }
 
 async function admin(req: Request, path: string, env: Env): Promise<Response> {
-  if (!isAdmin(req, env)) return failure(401, 'Accès refusé.');
+  if (!isAdmin(req, env)) return failure(401, 'Access denied.');
   if (path === '/v1/admin/accounts' && req.method === 'GET') {
     const rows = await env.DB.prepare(
       `SELECT a.id, a.name, a.created, a.seen, a.quota, a.blocked,
@@ -726,29 +725,29 @@ async function admin(req: Request, path: string, env: Env): Promise<Response> {
   const id = m ? decodeURIComponent(m[1]) : null;
   if (accountIdValid(id) && req.method === 'POST') {
     const body = (await req.json().catch(() => null)) as { blocked?: unknown; quota?: unknown } | null;
-    if (!body) return failure(400, 'JSON attendu.');
+    if (!body) return failure(400, 'JSON expected.');
     if (body.blocked !== undefined) {
-      if (body.blocked !== null && typeof body.blocked !== 'string') return failure(400, 'blocked : texte ou null.');
+      if (body.blocked !== null && typeof body.blocked !== 'string') return failure(400, 'blocked: text or null.');
       await env.DB.prepare('UPDATE accounts SET blocked = ? WHERE id = ?')
         .bind(body.blocked ? String(body.blocked).slice(0, 300) : null, id)
         .run();
     }
     if (body.quota !== undefined) {
       if (body.quota !== null && !(Number.isInteger(body.quota) && (body.quota as number) >= 0))
-        return failure(400, 'quota : nombre entier d’octets ou null.');
+        return failure(400, 'quota: whole number of bytes or null.');
       await env.DB.prepare('UPDATE accounts SET quota = ? WHERE id = ?').bind(body.quota, id).run();
     }
     const row = await env.DB.prepare('SELECT id, name, quota, blocked FROM accounts WHERE id = ?').bind(id).first();
-    return row ? json(row) : failure(404, 'Compte inconnu.');
+    return row ? json(row) : failure(404, 'Unknown account.');
   }
-  return failure(404, 'Adresse inconnue.');
+  return failure(404, 'Unknown address.');
 }
 
 // ----- Essais (wrangler dev seulement) -----
 
 async function testSignIn(url: URL, env: Env): Promise<Response> {
   const n = Number(url.searchParams.get('id'));
-  if (!Number.isInteger(n) || n <= 0) return failure(400, 'id attendu.');
+  if (!Number.isInteger(n) || n <= 0) return failure(400, 'id expected.');
   const identity = { id: accountId('github', n), name: url.searchParams.get('name') || `essai-${n}` };
   const r = await openSession(env, identity, deviceName(url.searchParams.get('device')));
   if ('blocked' in r) return failure(403, r.blocked);
@@ -766,7 +765,12 @@ export default {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
     try {
-      if (path === '/privacy' && req.method === 'GET') return privacyPage();
+      if (path === '/privacy' && req.method === 'GET') return privacyPage('en');
+      if (path === '/fr/privacy' && req.method === 'GET') return privacyPage('fr');
+      if (path === '/fr' && req.method === 'GET') return homePage('fr');
+      // Accueil : page pour un navigateur, état du service sinon (comme /v1/health).
+      if (path === '/' && req.method === 'GET' && (req.headers.get('Accept') || '').includes('text/html'))
+        return homePage('en');
       if (path === '/' || path === '/v1/health')
         return json({ service: SERVICE, version: VERSION, ok: true, providers: providers(env) });
       if (path === '/v1/auth/login' && req.method === 'GET') return startSignIn(url, env);
@@ -784,7 +788,7 @@ export default {
       const identity = path.match(/^\/v1\/identities\/([^/]+)$/);
       if (identity && req.method === 'DELETE') {
         const id = decodeURIComponent(identity[1]);
-        if (!identityIdValid(id)) return failure(400, 'Identité invalide.');
+        if (!identityIdValid(id)) return failure(400, 'Invalid identity.');
         return detachIdentity(id, env, s);
       }
       if (path === '/v1/auth/logout' && req.method === 'POST') {
@@ -801,10 +805,10 @@ export default {
       if (path === '/v1/items' && req.method === 'DELETE') return deleteItem(url, env, s);
       const b = path.match(/^\/v1\/blobs\/([0-9a-f]{64})$/);
       if (b && req.method === 'GET') return blob(b[1], env, s);
-      return failure(404, 'Adresse inconnue.');
+      return failure(404, 'Unknown address.');
     } catch (e) {
       console.error(e);
-      return failure(500, 'Erreur du service de synchronisation.');
+      return failure(500, 'Sync service error.');
     }
   },
 

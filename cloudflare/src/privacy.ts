@@ -1,5 +1,6 @@
-// Page « Règles de confidentialité » du service (GET /privacy), demandée par Google pour publier l'écran de
-// consentement. Elle décrit ce que fait réellement le service : la garder à jour quand il change.
+// Pages publiques du service : accueil (GET /) et « Règles de confidentialité » (GET /privacy), en anglais, avec
+// leur version française sous /fr et /fr/privacy. La page de confidentialité est demandée par Google pour publier
+// l'écran de consentement ; elle décrit ce que fait réellement le service : la garder à jour quand il change.
 
 const UPDATED = '2026-12-05';
 const CONTACT = 'https://github.com/WolfGang-PRoxa/cv-studio/issues';
@@ -46,19 +47,53 @@ const EN = `
 <p>You can turn sync off or disconnect a computer at any time in CV Studio's settings: the data stays on your computers. To have your account and all its data deleted from the service, or for any question: <a href="${CONTACT}">${CONTACT}</a>.</p>
 `;
 
-export function privacyPage(): Response {
-  const html = `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>CV Studio · Règles de confidentialité / Privacy policy</title>
+type Lang = 'en' | 'fr';
+
+const HOME = {
+  en: `
+<h1>CV Studio sync service</h1>
+<p>This service lets <a href="https://github.com/WolfGang-PRoxa/cv-studio">CV Studio</a>, a free, open source desktop app for writing CVs, find your reference CV and your generated CVs on each of your computers. You sign in from the app with a GitHub or Google account; there is nothing to do on this page.</p>
+<p><a href="/privacy">Privacy policy</a> · <a href="https://github.com/WolfGang-PRoxa/cv-studio">Source code</a></p>`,
+  fr: `
+<h1>Service de synchronisation de CV Studio</h1>
+<p>Ce service permet à <a href="https://github.com/WolfGang-PRoxa/cv-studio">CV Studio</a>, une application de bureau gratuite et open source pour rédiger ses CV, de retrouver votre CV de référence et vos CV générés sur chacun de vos ordinateurs. La connexion se fait depuis l'application, avec un compte GitHub ou Google : il n'y a rien à faire sur cette page.</p>
+<p><a href="/fr/privacy">Règles de confidentialité</a> · <a href="https://github.com/WolfGang-PRoxa/cv-studio">Code source</a></p>`,
+};
+
+const TITLES = {
+  home: { en: 'CV Studio sync service', fr: 'Service de synchronisation de CV Studio' },
+  privacy: { en: 'CV Studio · Privacy policy', fr: 'CV Studio · Règles de confidentialité' },
+};
+
+/** Lien vers la même page dans l'autre langue. */
+const SWITCH = {
+  home: {
+    en: '<a href="/fr" lang="fr" hreflang="fr">Français</a>',
+    fr: '<a href="/" lang="en" hreflang="en">English</a>',
+  },
+  privacy: {
+    en: '<a href="/fr/privacy" lang="fr" hreflang="fr">Français</a>',
+    fr: '<a href="/privacy" lang="en" hreflang="en">English</a>',
+  },
+};
+
+function htmlPage(kind: 'home' | 'privacy', lang: Lang, body: string): Response {
+  const html = `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>${TITLES[kind][lang]}</title>
 <style>body{margin:0;background:#eef3f8;color:#17263a;font:16px/1.55 system-ui,'Segoe UI',sans-serif}
 main{max-width:46rem;margin:32px auto;padding:32px 40px;border-radius:18px;background:#fff;box-shadow:0 12px 40px rgba(21,59,120,.12)}
 h1{margin:0 0 4px;color:#153b78;font-size:1.5rem}h2{margin:24px 0 6px;font-size:1.05rem}a{color:#1d5fc4}
-.muted{margin-top:0;color:#5b6b80;font-size:.9rem}hr{margin:40px 0;border:0;border-top:1px solid #dfe6ef}</style>
-<main>${FR}<hr><div lang="en">${EN}</div></main></html>`;
+.muted{margin-top:0;color:#5b6b80;font-size:.9rem}nav{text-align:right;font-size:.9rem}</style>
+<main><nav>${SWITCH[kind][lang]}</nav>${body}</main></html>`;
   return new Response(html, {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'public, max-age=3600',
+      'Content-Language': lang,
       'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
     },
   });
 }
+
+export const privacyPage = (lang: Lang = 'en'): Response => htmlPage('privacy', lang, lang === 'fr' ? FR : EN);
+export const homePage = (lang: Lang = 'en'): Response => htmlPage('home', lang, HOME[lang]);

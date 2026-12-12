@@ -4,7 +4,7 @@
 
 Application de bureau Windows pour tenir à jour un **CV de référence** et en générer des **variantes** : chaque CV généré reprend la base en masquant certains éléments (une rubrique, une expérience, une coordonnée, une fenêtre détaillée…). Les CV s'exportent en PDF ou en page HTML autonome, avec les animations et le mode jour / nuit.
 
-L'interface de l'application est en français.
+L'interface est en anglais, avec le français toujours proposé (Paramètres › Langue).
 
 ![Icône de CV Studio](build/icon.png)
 
@@ -62,6 +62,7 @@ Dans les champs de texte long :
 
 - **Fenêtre au lancement** : grande fenêtre (agrandie, par défaut) ou taille et position personnalisées. Le réglage personnalisé se fait dans un cadre qui représente les écrans à l'échelle : le rectangle de la fenêtre s'y déplace et s'y redimensionne à la souris (ou au clavier : flèches, Maj pour un pas plus grand, Alt pour redimensionner). Quatre champs (largeur, hauteur, position X, position Y) permettent un réglage précis. Si l'emplacement enregistré n'est plus visible (écran débranché), la fenêtre s'ouvre agrandie.
 - **Publication sur GitHub** : dépôt cible (par défaut, celui de l'application) et connexion. L'application utilise le jeton personnel enregistré (chiffré par Windows, jamais transmis à l'interface), sinon celui de GitHub CLI (`gh auth login`). Un jeton à accès précis limité au dépôt, avec la permission « Contents » en lecture et écriture, suffit.
+- **Langue** : anglais ou français, modifiable à tout moment. Une nouvelle installation la demande au premier lancement, en suggérant celle du système ; un poste qui utilisait déjà CV Studio avant la version 0.10.0 reste en français sans rien demander. En anglais, les dates suivent le format britannique (jour/mois), et le journal des erreurs est écrit dans la langue choisie. Le contenu des CV n'est jamais traduit ; les textes fixes d'un CV (boutons de copie et de téléchargement, mode jour/nuit, fenêtre détaillée) suivent sa propre « Langue du document ».
 - **Apparence** : thème de l'application (selon Windows, clair ou sombre).
 - **Données** : ouverture du dossier de données, export et import de la base en JSON, restauration de la base d'origine.
 - **Aide** : ouverture du journal des erreurs ou de son dossier, et « Signaler un problème », qui ouvre une issue déjà remplie sur ce dépôt (voir « Journal des erreurs » ci-dessous).
@@ -88,7 +89,7 @@ Les données sont enregistrées dans `%APPDATA%\CV Studio` (la base et les CV pe
 | `settings.json`   | Paramètres de l'application (propres au poste)                                                               |
 | `sync-state.json` | État de la dernière synchronisation distante (empreintes des éléments)                                       |
 
-Au premier lancement, la base est initialisée avec un CV d'exemple fictif (Camille Martin) livré dans l'application. Pour partir de son propre CV, utiliser « Importer une base (JSON) » dans les paramètres. Aucune donnée personnelle n'est livrée dans l'application ni dans ce dépôt public. La désinstallation conserve ce dossier.
+Au premier lancement, la base est initialisée avec un CV d'exemple fictif (Camille Martin) livré dans l'application, dans la langue choisie à ce lancement. Pour partir de son propre CV, utiliser « Importer une base (JSON) » dans les paramètres. Aucune donnée personnelle n'est livrée dans l'application ni dans ce dépôt public. La désinstallation conserve ce dossier.
 
 Un CV généré conserve une copie de la base au moment de sa création : modifier la base ne change pas un CV déjà envoyé. La mise à jour depuis la base se fait sur demande, CV par CV.
 
@@ -109,10 +110,11 @@ npm run format     # met en forme tout le code avec Prettier
 npm run lint       # analyse le code avec ESLint
 npm run check      # Prettier (vérification), ESLint, puis scripts/check.mjs : syntaxe, identifiants, rendu, masquage
 npm test           # tests unitaires (node --test, dossier test/)
+npm run test:layout  # tests de mise en page dans la vraie fenêtre, de 960 à 2560 px (Linux sans écran : xvfb-run -a)
 npm run dist       # construit l'installeur dans dist/ sans le publier
 ```
 
-La CI GitHub (`.github/workflows/ci.yml`) lance `npm run check` et `npm test` à chaque push et sur chaque pull request. Les releases ont leur propre workflow (voir plus bas).
+La CI GitHub (`.github/workflows/ci.yml`) lance `npm run check`, `npm test` et, dans un job à part sous xvfb, `npm run test:layout` à chaque push et sur chaque pull request. Les releases ont leur propre workflow (voir plus bas).
 
 ### Publication d'une version
 
@@ -188,6 +190,8 @@ src/
     views/              Mes CV, génération, éditeur, paramètres
     components/         Aperçu, formulaires, cadre de position de la fenêtre
     lib/                Utilitaires d'interface, état partagé
+  locales/              en.json et fr.json, les textes de l'interface (mêmes clés, vérifiées par les tests)
+  shared/i18n.js       Langue de l'interface : t(), pluriels, dates (testé)
   shared/github-tags.js Règles des tags de releases de CV
   shared/report.js      Issue GitHub préremplie de « Signaler un problème » (testé)
   shared/sync-merge.js  Fusion à trois versions de la synchronisation (vérifiée par check.mjs et les tests)
@@ -195,7 +199,8 @@ src/
     schema.js           Types de blocs et de composants, champs éditables
     render.js           Génération du HTML d'un CV
     icons.js            Bibliothèque d'icônes et de logos
-    sample-cv.json      CV d'exemple fictif livré avec l'application
+    cv-text.js          Textes fixes d'un CV, dans la langue du CV
+    sample-cv.json      CV d'exemple fictif livré avec l'application (français ; sample-cv.en.json en anglais)
     template/           Feuille de style et script intégrés à chaque CV
 cloudflare/             Service de synchronisation cv.romainpiau.dev (Worker Cloudflare, voir son README)
 scripts/check.mjs       Vérifications automatiques

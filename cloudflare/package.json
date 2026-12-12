@@ -1,6 +1,6 @@
 {
   "name": "cv-sync",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "CV Studio data sync service (Cloudflare Worker, R2, D1).",
   "author": "WolfGang-PRoxa",
   "license": "MIT",

@@ -4,7 +4,7 @@
 
 Windows desktop app to maintain a **reference CV** and generate **variants** of it: each generated CV reuses the base while hiding some elements (a section, a job, a contact detail, a detail window…). CVs export to PDF or to a standalone HTML page, with animations and light / dark mode.
 
-The app interface is in French; labels below are given in English, with the French label in quotes where it helps.
+The interface is in English, with French always available (Settings › Language).
 
 ![CV Studio icon](build/icon.png)
 
@@ -15,14 +15,14 @@ The app interface is in French; labels below are given in English, with the Fren
 - List of generated CVs, with a live preview.
 - Export to **PDF** (A4, print layout) or to a standalone **HTML page**, opened in the browser.
 - Rename, duplicate, delete.
-- **Publish to GitHub**: the “Publier” button creates a GitHub release holding the CV’s PDF and HTML page, with a title, a tag (`cv-<name>-v<n>`, suggested automatically) and an optional description. Each CV’s releases are listed with their files, can be reloaded from GitHub (“Actualiser”) or deleted. A badge flags a CV changed since its last release.
+- **Publish to GitHub**: the “Publish” button creates a GitHub release holding the CV’s PDF and HTML page, with a title, a tag (`cv-<name>-v<n>`, suggested automatically) and an optional description. Each CV’s releases are listed with their files, can be reloaded from GitHub (“Refresh”) or deleted. A badge flags a CV changed since its last release.
 - CVs created before a change to the base are flagged and can be updated in one click: the base content is taken over, and hidden elements and texts edited in the CV are kept.
 
 ### New CV
 
 - Name and personal notes (recipient, job offer…).
 - Tree of every element of the reference CV: an unchecked box hides the element and everything inside it.
-- The pencil next to an element opens its texts (titles, dates, descriptions…), which can be changed in this CV only: the reference CV does not change, and “Reprendre le texte de référence” brings the original back.
+- The pencil next to an element opens its texts (titles, dates, descriptions…), which can be changed in this CV only: the reference CV does not change, and “Use the reference text” brings the original back.
 - Search filter in the tree and instant preview of the result.
 
 ### Reference CV (editor)
@@ -53,18 +53,19 @@ In long text fields:
   Settings (window, theme, token) stay specific to each computer. The “GitHub, encrypted” mode (secret Gist, versions 0.5 and 0.6) was removed in 0.7.0: a computer that used it switches to “Off”, keeps its data and shows a message inviting it to sign in to an account.
 
 - **Shortcuts**: creates a “CV Studio” shortcut on the Desktop and in the Start menu. For each location, the app shows what it finds and acts accordingly:
-  - no shortcut: “Créer le raccourci” (create) button;
+  - no shortcut: “Create the shortcut” button;
   - valid shortcut (including under another name, or in a Start menu subfolder): it is reported and nothing is recreated; it can be shown in Explorer or moved to the Recycle Bin;
-  - broken shortcut, or one pointing to an old copy of the app: “Réparer” (repair) button, which points it to the current install;
+  - broken shortcut, or one pointing to an old copy of the app: “Repair” button, which points it to the current install;
   - a “CV Studio.lnk” file that opens another program: replaced only after confirmation.
 
   Shortcuts use the installer’s names, so uninstalling removes them too. Their state is read again each time you come back to the app (shortcut deleted from Explorer, for example).
 
 - **Window at launch**: large window (maximized, default) or custom size and position. The custom setting is made in a frame that shows the screens to scale: the window rectangle moves and resizes there with the mouse (or the keyboard: arrows, Shift for a bigger step, Alt to resize). Four fields (width, height, X, Y) allow precise values. If the saved position is no longer visible (screen unplugged), the window opens maximized.
 - **Publish to GitHub**: target repository (the app’s own by default) and sign-in. The app uses the saved personal token (encrypted by Windows, never sent to the interface), otherwise GitHub CLI’s (`gh auth login`). A fine-grained token limited to the repository, with the “Contents” permission in read and write, is enough.
+- **Language**: English or French, switched at any time. A new install asks at the first launch, suggesting the system language; a computer that already used CV Studio before version 0.10.0 stays in French without being asked. Dates follow the British format in English (day/month), and the error log is written in the chosen language. The content of your CVs is never translated; the fixed texts of a CV (copy and download buttons, day/night mode, detail window) follow the CV's own “Document language”.
 - **Appearance**: app theme (follow Windows, light or dark).
 - **Data**: open the data folder, export and import the base as JSON, restore the original base.
-- **Help**: open the error log or its folder, and “Signaler un problème” (report a problem), which opens a pre-filled issue on this repository (see “Error log” below).
+- **Help**: open the error log or its folder, and “Report a problem”, which opens a pre-filled issue on this repository (see “Error log” below).
 
 ## Installation
 
@@ -75,7 +76,7 @@ The app is installed for the current user, without administrator rights.
 
 ## Updating
 
-At launch, the app checks GitHub releases, downloads the new version in the background and installs it on exit (or right away with “Redémarrer et installer”, restart and install). This can be turned off in the settings; you then just download and run the new installer from the [Releases](https://github.com/WolfGang-PRoxa/cv-studio/releases/latest) page. What changed in each version is described in the [CHANGELOG](CHANGELOG.md).
+At launch, the app checks GitHub releases, downloads the new version in the background and installs it on exit (or right away with “Restart and install”). This can be turned off in the settings; you then just download and run the new installer from the [Releases](https://github.com/WolfGang-PRoxa/cv-studio/releases/latest) page. What changed in each version is described in the [CHANGELOG](CHANGELOG.md).
 
 ## Data
 
@@ -88,7 +89,7 @@ Data is saved in `%APPDATA%\CV Studio` (the base and CVs can be placed in a sync
 | `settings.json`   | App settings (specific to the computer)                                              |
 | `sync-state.json` | State of the last remote sync (fingerprints of the elements)                         |
 
-On first launch, the base is initialized with a fictional sample CV (Camille Martin) shipped with the app. To start from your own CV, use “Importer une base (JSON)” (import a base) in the settings. No personal data ships in the app or in this public repository. Uninstalling keeps this folder.
+On first launch, the base is initialized with a fictional sample CV (Camille Martin) shipped with the app, in the language chosen at that launch. To start from your own CV, use “Import a base (JSON)” in the settings. No personal data ships in the app or in this public repository. Uninstalling keeps this folder.
 
 A generated CV keeps a copy of the base as it was when it was created: changing the base does not change a CV already sent. Updating from the base is done on request, CV by CV.
 
@@ -96,7 +97,7 @@ A generated CV keeps a copy of the base as it was when it was created: changing 
 
 The app writes its log to `%APPDATA%\CV Studio\logs\cv-studio.log`, never to the synced folder. Each line holds the date, the level (`ERROR`, `WARN`, `INFO`), the app version and the part of the app concerned, for example `2026-12-06 14:05:09 ERROR v0.9.0 [commande export:pdf] …`. Past 1 MB, `cv-studio.log` becomes `cv-studio.1.log`, then `cv-studio.2.log`; older lines are deleted. Tokens, authorization headers, encrypted values (`enc:…`), sensitive URL parameters (`code`, `state`, `token`…) and the user's home folder (replaced by `%USERPROFILE%`) are masked before anything is written.
 
-Error messages for a real failure offer “Copier les détails” (copy details) and “Ouvrir le journal” (open the log). “Signaler un problème” in Settings › Help opens the GitHub “New issue” page of this repository, pre-filled with the version, Windows, the description and, if the box is ticked, the last 50 lines of the log: it only remains to review and submit it.
+Error messages for a real failure offer “Copy details” and “Open log”. “Report a problem” in Settings › Help opens the GitHub “New issue” page of this repository, pre-filled with the version, Windows, the description and, if the box is ticked, the last 50 lines of the log: it only remains to review and submit it.
 
 ## Development
 
@@ -109,10 +110,11 @@ npm run format     # formats all the code with Prettier
 npm run lint       # analyzes the code with ESLint
 npm run check      # Prettier (check), ESLint, then scripts/check.mjs: syntax, ids, rendering, hiding
 npm test           # unit tests (node --test, test/ folder)
+npm run test:layout  # layout tests in the real window, at 960 to 2560 px (Linux without a screen: xvfb-run -a)
 npm run dist       # builds the installer in dist/ without publishing it
 ```
 
-GitHub CI (`.github/workflows/ci.yml`) runs `npm run check` and `npm test` on every push and on every pull request. Releases have their own workflow (see below).
+GitHub CI (`.github/workflows/ci.yml`) runs `npm run check`, `npm test` and, in a separate job under xvfb, `npm run test:layout` on every push and on every pull request. Releases have their own workflow (see below).
 
 ### Publishing a version
 
@@ -188,14 +190,17 @@ src/
     views/              My CVs, generation, editor, settings
     components/         Preview, forms, window position frame
     lib/                Interface utilities, shared state
+  locales/              en.json and fr.json, the interface texts (same keys, checked by tests)
+  shared/i18n.js       Interface language: t(), plurals, dates (tested)
   shared/github-tags.js Rules for CV release tags
-  shared/report.js      Pre-filled GitHub issue for “Signaler un problème” (tested)
+  shared/report.js      Pre-filled GitHub issue for “Report a problem” (tested)
   shared/sync-merge.js  Three-way merge for sync (checked by check.mjs and tests)
   shared/cv/            CV engine, shared by the interface and the exports
     schema.js           Block and component types, editable fields
     render.js           HTML generation for a CV
     icons.js            Icon and logo library
-    sample-cv.json      Fictional sample CV shipped with the app
+    cv-text.js          Fixed texts of a CV, in the CV's own language
+    sample-cv.json      Fictional sample CV shipped with the app (French; sample-cv.en.json in English)
     template/           Stylesheet and script embedded in each CV
 cloudflare/             cv.romainpiau.dev sync service (Cloudflare Worker, see its README)
 scripts/check.mjs       Automatic checks
