@@ -220,7 +220,7 @@ export function mount(container) {
   const languageSelect = h(
     'select',
     {
-      class: 'input input--language',
+      class: 'input input--setting',
       onChange: (event) => setAppLanguage(event.target.value, 'settings'),
     },
     LANGUAGES.map((lang) => h('option', { value: lang, lang, selected: getLanguage() === lang }, LANGUAGE_NAMES[lang])),
@@ -241,7 +241,7 @@ export function mount(container) {
   const themeSelect = h(
     'select',
     {
-      class: 'input',
+      class: 'input input--setting',
       onChange: async (event) => {
         await saveSettings({ appTheme: event.target.value });
       },

@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Layout adapts to the window on every screen size, with no fixed widths: Settings lay out their cards in as many columns as the width allows (three on a 1440p screen), the CV list, the reference CV's structure and the side menu widen with the window, and nothing overflows at the minimum window size. Automated layout tests (`npm run test:layout`) check every view from the minimum window to 2560 px.
 - Scrollbars match the app: thin rounded thumb in the app's colours, no arrows, light and dark themes. Scrolling areas keep the bar's room at all times, so content no longer shifts when a bar appears.
 - CVs (preview and exported page) show no scrollbar at all; scrolling with the wheel, keyboard or touch still works.
 - The repository is now `WolfGang-PRoxa/cv-studio` (formerly `cv`): updates, “Report a problem” and the links of the sync service point to it. Installed copies keep updating, since GitHub redirects the old name. A computer that publishes CVs to `WolfGang-PRoxa/cv` switches to the new name by itself.

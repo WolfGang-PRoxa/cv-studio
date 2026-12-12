@@ -19,3 +19,15 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+
+  layout:
+    # Layout tests in the real window: every view fills the space, from the minimum window to 1440p.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: xvfb-run -a -s "-screen 0 2600x1500x24" npm run test:layout

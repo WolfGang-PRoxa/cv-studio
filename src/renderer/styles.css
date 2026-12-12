@@ -180,7 +180,7 @@ textarea {
 /* -- Structure générale ------------------------------------------------- */
 .app {
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
+  grid-template-columns: clamp(190px, calc(11vw + 40px), 260px) minmax(0, 1fr);
   height: 100vh;
 }
 .sidebar {
@@ -892,8 +892,9 @@ textarea.input {
 .library {
   display: grid;
   flex: 1;
-  grid-template-columns: 320px minmax(0, 1fr);
-  gap: 18px;
+  /* Largeurs fluides : la liste grandit avec la fenêtre, sans palier. */
+  grid-template-columns: clamp(260px, 17vw, 440px) minmax(0, 1fr);
+  gap: clamp(14px, 1vw, 24px);
   min-height: 0;
   padding: 0 26px 22px;
 }
@@ -1003,8 +1004,8 @@ textarea.input {
 .generator {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: clamp(320px, 22vw, 560px) minmax(0, 1fr);
+  gap: clamp(14px, 1vw, 24px);
   min-height: 0;
   padding: 0 26px 22px;
 }
@@ -1149,8 +1150,8 @@ textarea.input {
 .editor {
   display: grid;
   flex: 1;
-  grid-template-columns: 270px minmax(360px, 1fr) minmax(420px, 1.25fr);
-  gap: 14px;
+  grid-template-columns: clamp(190px, 14vw, 380px) minmax(260px, 1fr) minmax(240px, 1.25fr);
+  gap: clamp(12px, 0.9vw, 22px);
   min-height: 0;
   padding: 0 20px 18px;
 }
@@ -1317,10 +1318,15 @@ textarea.input {
   overflow: auto;
 }
 .settings {
-  display: grid;
-  gap: 16px;
-  max-width: 920px;
+  /* Colonnes fluides : leur nombre et leur largeur suivent la place disponible, sans palier. */
+  column-width: clamp(440px, 30vw, 640px);
+  column-gap: var(--settings-gap);
   padding: 0 26px 30px;
+  --settings-gap: clamp(16px, 1.2vw, 26px);
+}
+.settings > .card {
+  break-inside: avoid;
+  margin-bottom: var(--settings-gap);
 }
 .card {
   display: flex;
@@ -1365,7 +1371,7 @@ textarea.input {
 }
 .radio-group {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
   gap: 10px;
 }
 .radio-card {
@@ -1400,18 +1406,18 @@ textarea.input {
 }
 .grid-4 {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(96px, 100%), 1fr));
   gap: 12px;
 }
 .grid-4 .input--number {
   width: 100%;
 }
 .radio-group--3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
 }
 .grid-2 {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 12px;
 }
 .sync-body {
@@ -1439,12 +1445,6 @@ textarea.input {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-@media (max-width: 1000px) {
-  .radio-group--3,
-  .grid-2 {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Cadre de position de la fenêtre */
@@ -1626,8 +1626,8 @@ textarea.input {
 .choice.is-suggested {
   border-color: var(--accent);
 }
-.input--language {
-  width: min(260px, 100%);
+.input--setting {
+  width: min(320px, 100%);
 }
 .choice:hover,
 .choice:focus-visible {
@@ -1718,15 +1718,6 @@ textarea.input {
 .toast-close:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 1px;
-}
-
-@media (max-width: 1280px) {
-  .editor {
-    grid-template-columns: 240px minmax(320px, 1fr) minmax(340px, 1fr);
-  }
-  .library {
-    grid-template-columns: 270px minmax(0, 1fr);
-  }
 }
 
 /* -- Raccourcis --------------------------------------------------- */

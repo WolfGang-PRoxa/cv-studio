@@ -16,6 +16,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Modifications
 
+- La mise en page s'adapte à la fenêtre sur toutes les tailles d'écran, sans largeur figée : les paramètres rangent leurs cartes en autant de colonnes que la largeur le permet (trois sur un écran 1440p), la liste des CV, la structure du CV de référence et le menu latéral s'élargissent avec la fenêtre, et rien ne déborde à la taille minimale de la fenêtre. Des tests automatiques de mise en page (`npm run test:layout`) vérifient chaque vue, de la fenêtre minimale à 2560 px.
 - Barres de défilement assorties à l'application : curseur fin et arrondi à ses couleurs, sans flèches, en thème clair et sombre. Les zones qui défilent gardent la place de la barre en permanence : le contenu ne se décale plus quand une barre apparaît.
 - Les CV (aperçu et page exportée) n'affichent plus aucune barre de défilement ; on défile toujours à la molette, au clavier ou au toucher.
 - Le dépôt s'appelle maintenant `WolfGang-PRoxa/cv-studio` (anciennement `cv`) : mises à jour, « Signaler un problème » et liens du service de synchronisation y mènent. Les copies installées continuent de se mettre à jour, GitHub redirigeant l'ancien nom. Un poste qui publie ses CV dans `WolfGang-PRoxa/cv` passe tout seul au nouveau nom.
