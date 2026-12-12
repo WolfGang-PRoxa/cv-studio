@@ -8,6 +8,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-12
+
 ### Ajouts
 
 - Interface en anglais, avec le français toujours proposé : Paramètres › Langue passe de l'une à l'autre à tout moment. Une nouvelle installation demande la langue au premier lancement (celle du système est suggérée) ; un poste qui utilisait déjà CV Studio reste en français sans rien demander. En anglais, les dates suivent le format britannique (jour/mois). Le journal des erreurs est écrit dans la langue choisie.
