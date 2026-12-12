@@ -72,6 +72,55 @@
 * {
   box-sizing: border-box;
 }
+
+/* Barres de défilement : même gabarit que Lantern et Modding Manager (12 px, rail transparent,
+   curseur arrondi aux couleurs de l'application). Les zones qui défilent gardent la place de la
+   barre en permanence (scrollbar-gutter) : le contenu ne bouge pas quand elle apparaît. */
+:root {
+  --sb-thumb: color-mix(in srgb, var(--muted) 38%, transparent);
+  --sb-thumb-hover: color-mix(in srgb, var(--muted) 58%, transparent);
+  --sb-thumb-active: color-mix(in srgb, var(--muted) 75%, transparent);
+}
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  min-height: 40px;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--sb-thumb);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--sb-thumb-hover);
+}
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--sb-thumb-active);
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sb-thumb) transparent;
+  }
+}
+.library-list,
+.hide-tree,
+.form-panel,
+.view--settings,
+.release-list {
+  scrollbar-gutter: stable;
+}
+.app-dialog {
+  scrollbar-gutter: stable both-edges;
+}
 html,
 body {
   height: 100%;

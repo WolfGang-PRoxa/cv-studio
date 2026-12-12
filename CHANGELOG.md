@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Scrollbars match the app: thin rounded thumb in the app's colours, no arrows, light and dark themes. Scrolling areas keep the bar's room at all times, so content no longer shifts when a bar appears.
+- CVs (preview and exported page) show no scrollbar at all; scrolling with the wheel, keyboard or touch still works.
 - The repository is now `WolfGang-PRoxa/cv-studio` (formerly `cv`): updates, “Report a problem” and the links of the sync service point to it. Installed copies keep updating, since GitHub redirects the old name. A computer that publishes CVs to `WolfGang-PRoxa/cv` switches to the new name by itself.
 - The error log is now `cv-studio.log` (`cv-studio.1.log`, `cv-studio.2.log`); the previous `cv.log` files are renamed at the first launch, so their history is kept.
 

@@ -20,6 +20,14 @@
 html {
   scroll-behavior: smooth;
 }
+/* Aucune barre de défilement dans le CV (page et fenêtre de détail) : on défile toujours à la
+   molette, au clavier ou au toucher, sans barre affichée ni place réservée. */
+* {
+  scrollbar-width: none;
+}
+::-webkit-scrollbar {
+  display: none;
+}
 body {
   margin: 0;
   padding: 42px 22px;
