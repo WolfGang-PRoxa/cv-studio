@@ -102,6 +102,10 @@
     window.cvSetTheme = setTheme;
     themeButton.addEventListener('click', () => {
       setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+      // Dans l'aperçu de l'application, le bouton jour / nuit de la barre d'outils suit ce choix.
+      if (root.classList.contains('cv-preview')) {
+        window.parent.postMessage({ source: 'cv-preview', type: 'theme', theme: root.dataset.theme }, '*');
+      }
     });
   }
 

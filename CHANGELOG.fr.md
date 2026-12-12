@@ -8,6 +8,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Unreleased]
 
+### Corrections
+
+- Aperçu : le bouton jour / nuit de la barre d'outils de l'aperçu et celui de la page du CV restent accordés ; basculer sur la page met à jour la barre d'outils, et l'aperçu suivant garde ce choix.
+
 ## [0.9.0] - 2026-12-06
 
 ### Ajouts

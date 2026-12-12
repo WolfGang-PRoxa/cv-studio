@@ -141,6 +141,11 @@ export function createPreview({ selectable = false, onSelect } = {}) {
     const data = event.data;
     if (data.type === 'scroll') lastScroll = data.y;
     if (data.type === 'select' && onSelect) onSelect(data.id);
+    if (data.type === 'theme' && (data.theme === 'dark' || data.theme === 'light')) {
+      // Bouton jour / nuit de la page du CV : la barre d'outils et les prochains rendus suivent.
+      theme = preferredTheme = data.theme;
+      syncThemeButton();
+    }
     if (data.type === 'ready' && selectMode) post({ type: 'select-mode', enabled: true });
   }
   window.addEventListener('message', onMessage);

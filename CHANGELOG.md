@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Preview: the day/night button of the preview toolbar and the one on the CV page now stay in step; switching on the page updates the toolbar, and the next preview keeps that choice.
+
 ## [0.9.0] - 2026-12-06
 
 ### Added
