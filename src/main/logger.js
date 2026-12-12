@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { adoptLegacyLogs, createLogFile, describe, formatLine, LOG_BASE, redact } from './log-core.js';
+import { t } from '../shared/i18n.js';
 
 let logFile = null;
 let home = '';
@@ -19,7 +20,8 @@ export function initLogger() {
   logFile = createLogFile({ dir });
   info(
     'app',
-    `Démarrage de CV Studio ${app.getVersion()} (${app.isPackaged ? 'installée' : 'développement'}) — ` +
+    t(app.isPackaged ? 'log.startInstalled' : 'log.startDev', { version: app.getVersion() }) +
+      ' — ' +
       `${os.version()} ${os.release()} ${process.arch}, Electron ${process.versions.electron}`,
   );
 }
@@ -41,7 +43,7 @@ export const error = (scope, ...args) => write('ERROR', scope, args);
 export function writeFromRenderer(level, scope, message) {
   const known = { error, warn, info };
   const target = known[String(level)] || info;
-  target(`fenêtre${scope ? `:${String(scope).slice(0, 40)}` : ''}`, String(message ?? '').slice(0, 8000));
+  target(`window${scope ? `:${String(scope).slice(0, 40)}` : ''}`, String(message ?? '').slice(0, 8000));
 }
 
 export function getLogFile() {

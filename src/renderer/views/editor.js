@@ -20,6 +20,7 @@ import {
   getAtPath,
 } from '../../shared/cv/schema.js';
 import { clone, cloneWithNewIds } from '../../shared/cv/ids.js';
+import { t } from '../../shared/i18n.js';
 
 const BLOCK_ICONS = { timeline: 'doc', panel: 'layers', linkcard: 'external', score: 'check', banner: 'sparkles' };
 const HISTORY_LIMIT = 80;
@@ -70,20 +71,20 @@ export function mount(container, _params, { setDirty }) {
 
   /* -- Éléments de l'interface --------------------------------------- */
   const preview = createPreview({ selectable: true, onSelect: selectFromPreview });
-  const treeEl = h('nav', { class: 'structure', 'aria-label': 'Structure du CV' });
+  const treeEl = h('nav', { class: 'structure', 'aria-label': t('editor.structure') });
   const formEl = h('section', { class: 'form-panel' });
-  const undoButton = button('', { icon: 'undo', title: 'Annuler (Ctrl+Z)', onClick: undo });
-  const redoButton = button('', { icon: 'redo', title: 'Rétablir (Ctrl+Y)', onClick: redo });
-  const revertButton = button('Abandonner', {
+  const undoButton = button('', { icon: 'undo', title: t('editor.undo'), onClick: undo });
+  const redoButton = button('', { icon: 'redo', title: t('editor.redo'), onClick: redo });
+  const revertButton = button(t('editor.revert'), {
     icon: 'x',
     variant: 'ghost',
-    title: 'Revenir à la dernière version enregistrée',
+    title: t('editor.revertTitle'),
     onClick: revert,
   });
-  const saveButton = button('Enregistrer', {
+  const saveButton = button(t('common.save'), {
     icon: 'save',
     variant: 'primary',
-    title: 'Enregistrer (Ctrl+S)',
+    title: t('editor.saveTitle'),
     onClick: save,
   });
   const statusEl = h('span', { class: 'save-status' });
@@ -92,12 +93,7 @@ export function mount(container, _params, { setDirty }) {
     h(
       'header',
       { class: 'view-header view-header--compact' },
-      h(
-        'div',
-        {},
-        h('h1', {}, 'CV de référence'),
-        h('p', { class: 'muted' }, 'Contenu, organisation et animations de la base commune à tous les CV générés.'),
-      ),
+      h('div', {}, h('h1', {}, t('nav.editor')), h('p', { class: 'muted' }, t('editor.subtitle'))),
       h('div', { class: 'view-actions' }, statusEl, undoButton, redoButton, revertButton, saveButton),
     ),
     h('div', { class: 'editor' }, treeEl, formEl, preview.element),
@@ -109,8 +105,8 @@ export function mount(container, _params, { setDirty }) {
     revertButton.disabled = !dirty;
     saveButton.disabled = !dirty;
     statusEl.textContent = dirty
-      ? 'Modifications non enregistrées'
-      : `Enregistré · version ${state.base.revision || 1}`;
+      ? t('app.unsavedChanges')
+      : t('editor.savedVersion', { version: state.base.revision || 1 });
     statusEl.classList.toggle('is-dirty', dirty);
   }
 
@@ -201,21 +197,21 @@ export function mount(container, _params, { setDirty }) {
         { class: 'structure-group' },
         treeButton({
           kind: 'document',
-          label: 'Document et boutons',
-          sub: 'Titre, pied de page, actions',
+          label: t('editor.nav.document'),
+          sub: t('editor.nav.documentSub'),
           icon: 'settings',
           active: selection.kind === 'document',
         }),
         treeButton({
           kind: 'animations',
-          label: 'Animations',
-          sub: 'Arrivée, apparition, inclinaison 3D',
+          label: t('editor.nav.animations'),
+          sub: t('editor.nav.animationsSub'),
           icon: 'sparkles',
           active: selection.kind === 'animations',
         }),
         treeButton({
           kind: 'hero',
-          label: 'En-tête',
+          label: t('editor.nav.hero'),
           sub: [draft.hero.firstName, draft.hero.lastName].filter(Boolean).join(' '),
           icon: 'user',
           active: selection.kind === 'hero',
@@ -230,11 +226,7 @@ export function mount(container, _params, { setDirty }) {
     const list = draft.zones[zone.key];
     const items = list.map((block, index) => {
       const def = BLOCK_TYPES[block.type];
-      const grip = h(
-        'span',
-        { class: 'grip', title: 'Glisser pour déplacer (y compris vers une autre zone)' },
-        uiIcon('grip', 15),
-      );
+      const grip = h('span', { class: 'grip', title: t('editor.dragBlock') }, uiIcon('grip', 15));
       const row = h(
         'div',
         {
@@ -256,7 +248,12 @@ export function mount(container, _params, { setDirty }) {
           { class: 'item-actions' },
           h(
             'button',
-            { type: 'button', class: 'icon-btn', title: 'Dupliquer', onClick: () => duplicateBlock(zone.key, index) },
+            {
+              type: 'button',
+              class: 'icon-btn',
+              title: t('common.duplicate'),
+              onClick: () => duplicateBlock(zone.key, index),
+            },
             uiIcon('copy', 14),
           ),
           h(
@@ -264,7 +261,7 @@ export function mount(container, _params, { setDirty }) {
             {
               type: 'button',
               class: 'icon-btn icon-btn--danger',
-              title: 'Supprimer',
+              title: t('common.delete'),
               onClick: () => deleteBlock(zone.key, index),
             },
             uiIcon('trash', 14),
@@ -287,7 +284,7 @@ export function mount(container, _params, { setDirty }) {
       'button',
       { type: 'button', class: 'structure-add', onClick: () => addBlock(zone.key) },
       uiIcon('plus', 14),
-      h('span', {}, 'Ajouter un bloc'),
+      h('span', {}, t('editor.addBlock')),
     );
     makeDropZone(dropZone, {
       list,
@@ -301,15 +298,15 @@ export function mount(container, _params, { setDirty }) {
       'div',
       { class: 'structure-group' },
       h('div', { class: 'structure-zone' }, h('strong', {}, zone.label), h('span', {}, zone.hint)),
-      items.length ? items : h('p', { class: 'structure-empty' }, 'Aucun bloc. Déposer un bloc ici ou en ajouter un.'),
+      items.length ? items : h('p', { class: 'structure-empty' }, t('editor.noBlock')),
       dropZone,
     );
   }
 
   async function addBlock(zoneKey) {
     const type = await choiceDialog({
-      title: 'Ajouter un bloc',
-      message: `Zone : ${ZONES.find((z) => z.key === zoneKey).label}`,
+      title: t('editor.addBlock'),
+      message: t('editor.zoneIs', { zone: ZONES.find((z) => z.key === zoneKey).label }),
       choices: blockChoices().map((choice) => ({
         value: choice.value,
         label: choice.label,
@@ -332,11 +329,11 @@ export function mount(container, _params, { setDirty }) {
 
   async function deleteBlock(zoneKey, index) {
     const block = draft.zones[zoneKey][index];
-    const label = BLOCK_TYPES[block.type]?.describe(block) || 'ce bloc';
+    const label = BLOCK_TYPES[block.type]?.describe(block) || t('editor.thisBlock');
     const ok = await confirmDialog({
-      title: 'Supprimer le bloc ?',
-      message: `« ${label} » et tout son contenu seront retirés de la base (annulable avec Ctrl+Z tant que l’éditeur est ouvert).`,
-      confirmLabel: 'Supprimer',
+      title: t('editor.deleteBlock.title'),
+      message: t('editor.deleteBlock.message', { label }),
+      confirmLabel: t('common.delete'),
       danger: true,
     });
     if (!ok) return;
@@ -364,30 +361,21 @@ export function mount(container, _params, { setDirty }) {
 
     if (selection.kind === 'document') {
       formEl.append(
-        section('Document', 'Informations de la page générée.', DOCUMENT_FIELDS, draft.document),
-        section('Boutons de la page', 'Boutons flottants à côté de la carte du CV.', ACTION_FIELDS, draft.actions),
+        section(t('editor.document'), t('editor.documentSub'), DOCUMENT_FIELDS, draft.document),
+        section(t('editor.actions'), t('editor.actionsSub'), ACTION_FIELDS, draft.actions),
       );
     } else if (selection.kind === 'animations') {
       formEl.append(
-        section(
-          'Animations',
-          'Réglages appliqués à tout le CV. Chaque bloc peut aussi choisir sa propre animation d’apparition.',
-          ANIMATION_FIELDS,
-          draft.animations,
-        ),
+        section(t('editor.nav.animations'), t('editor.animationsSub'), ANIMATION_FIELDS, draft.animations),
         h(
           'div',
           { class: 'form-section' },
-          h(
-            'p',
-            { class: 'muted' },
-            'Pendant l’édition, l’aperçu s’affiche sans animation d’entrée pour rester lisible. Le bouton ci-dessous rejoue l’ouverture complète du CV.',
-          ),
-          button('Rejouer les animations dans l’aperçu', { icon: 'play', onClick: () => preview.replay() }),
+          h('p', { class: 'muted' }, t('editor.animationsHint')),
+          button(t('editor.replay'), { icon: 'play', onClick: () => preview.replay() }),
         ),
       );
     } else if (selection.kind === 'hero') {
-      formEl.append(section('En-tête', 'Photo, nom, sous-titre et coordonnées.', HERO_FIELDS, draft.hero));
+      formEl.append(section(t('editor.nav.hero'), t('editor.heroSub'), HERO_FIELDS, draft.hero));
     } else {
       const target = findSelectionTarget(selection);
       if (!target) {
@@ -401,7 +389,7 @@ export function mount(container, _params, { setDirty }) {
         'select',
         {
           class: 'input input--small',
-          'aria-label': 'Zone du bloc',
+          'aria-label': t('editor.blockZone'),
           onChange: (event) => {
             const to = event.target.value;
             const from = findSelectionTarget(selection);
@@ -417,17 +405,17 @@ export function mount(container, _params, { setDirty }) {
           'div',
           { class: 'block-head' },
           h('div', {}, h('span', { class: 'kicker' }, def.label), h('h2', {}, def.describe(block) || def.label)),
-          h('label', { class: 'zone-picker' }, h('span', {}, 'Zone'), zoneSelect),
+          h('label', { class: 'zone-picker' }, h('span', {}, t('editor.zone')), zoneSelect),
         ),
       );
       formEl.append(h('div', { class: 'fields' }, renderFields(def.fields, block, formCtx)));
       if (block.detail?.enabled && block.detail.components?.length) {
         preview.extraSlot.append(
-          button('Fenêtre détaillée', {
+          button(t('editor.detail'), {
             icon: 'window',
             size: 'small',
             variant: 'ghost',
-            title: 'Ouvrir la fenêtre détaillée de ce bloc dans l’aperçu',
+            title: t('editor.detailTitle'),
             onClick: () => preview.openDetail(block.id),
           }),
         );
@@ -456,9 +444,9 @@ export function mount(container, _params, { setDirty }) {
       history.stack = [snapshot()];
       history.index = 0;
       markDirty(false);
-      toast(`CV de référence enregistré (version ${saved.revision})`);
+      toast(t('editor.saved', { version: saved.revision }));
     } catch (error) {
-      toast(`Enregistrement impossible : ${errorMessage(error)}`, { type: 'error', duration: 6000, error });
+      toast(t('editor.saveFailed', { error: errorMessage(error) }), { type: 'error', duration: 6000, error });
     } finally {
       saving = false;
     }
@@ -466,9 +454,9 @@ export function mount(container, _params, { setDirty }) {
 
   async function revert() {
     const ok = await confirmDialog({
-      title: 'Abandonner les modifications ?',
-      message: 'Le CV de référence revient à sa dernière version enregistrée.',
-      confirmLabel: 'Abandonner',
+      title: t('editor.revertConfirm.title'),
+      message: t('editor.revertConfirm.message'),
+      confirmLabel: t('editor.revert'),
       danger: true,
     });
     if (!ok) return;
@@ -516,7 +504,7 @@ export function mount(container, _params, { setDirty }) {
   const offBase = on('base', (base) => {
     if (saving || JSON.stringify(draft) === JSON.stringify(base)) return;
     if (dirty) {
-      toast('Le CV de référence a été modifié sur un autre poste. Enregistrer ici remplacera cette version.', {
+      toast(t('editor.changedElsewhere'), {
         type: 'error',
         duration: 7000,
       });
@@ -527,7 +515,7 @@ export function mount(container, _params, { setDirty }) {
     history.stack = [snapshot()];
     history.index = 0;
     renderAll();
-    toast('CV de référence mis à jour depuis un autre poste');
+    toast(t('editor.updatedElsewhere'));
   });
 
   select(selection, { scrollPreview: false });

@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 import * as storage from './storage.js';
 import { CV_TAG_PREFIX, validateCvTag } from '../shared/github-tags.js';
+import { t } from '../shared/i18n.js';
 
 export { CV_TAG_PREFIX };
 
@@ -58,7 +59,7 @@ export function parseRepo(value) {
 async function targetRepo() {
   const settings = await storage.readSettings();
   const repo = parseRepo(settings.github?.repo || (await defaultRepo()));
-  if (!repo) throw new Error('Dépôt GitHub invalide : indiquer « propriétaire/nom » dans les paramètres.');
+  if (!repo) throw new Error(t('githubApi.invalidRepoSettings'));
   return repo;
 }
 
@@ -148,18 +149,21 @@ function describeHttpError(status, data) {
     ?.map((item) => item.message || item.code)
     .filter(Boolean)
     .join(', ');
-  if (status === 401) return 'jeton GitHub refusé (expiré ou invalide).';
-  if (status === 403) return `accès refusé par GitHub${data?.message ? ` : ${data.message}` : ''}.`;
-  if (status === 404) return 'dépôt introuvable, ou jeton sans accès à ce dépôt.';
+  if (status === 401) return t('githubApi.http401');
+  if (status === 403)
+    return data?.message ? t('githubApi.http403With', { message: data.message }) : t('githubApi.http403');
+  if (status === 404) return t('githubApi.http404');
   if (status === 422 && /already_exists/i.test(JSON.stringify(data?.errors || '')))
-    return 'une release porte déjà ce tag.';
-  return `GitHub a répondu ${status}${data?.message ? ` : ${data.message}` : ''}${detail ? ` (${detail})` : ''}.`;
+    return t('library.publish.tagTaken');
+  return t('githubApi.httpOther', {
+    status: `${status}${data?.message ? `${t('githubApi.colon')}${data.message}` : ''}${detail ? ` (${detail})` : ''}`,
+  });
 }
 
 export function networkMessage(error) {
   if (error?.status) return error.message;
   return /net::|fetch failed|ENOTFOUND|ECONN|ETIMEDOUT/i.test(String(error?.message))
-    ? 'connexion à GitHub impossible.'
+    ? t('update.error.offline')
     : String(error?.message || error);
 }
 
@@ -186,18 +190,18 @@ export async function status() {
   const { token, source } = await resolveToken();
   result.source = source;
   if (!token) {
-    result.error = 'aucun jeton : coller un jeton personnel, ou se connecter avec GitHub CLI (gh auth login).';
+    result.error = t('githubApi.noTokenHint');
     return result;
   }
   try {
     const user = await request(token, 'GET', '/user');
     result.login = user?.login || null;
     const repo = parseRepo(result.repo);
-    if (!repo) throw new Error('dépôt invalide : indiquer « propriétaire/nom ».');
+    if (!repo) throw new Error(t('githubApi.invalidRepo'));
     const info = await request(token, 'GET', `/repos/${repo.owner}/${repo.repo}`);
     result.canPush = Boolean(info?.permissions?.push || info?.permissions?.admin);
     result.connected = true;
-    if (!result.canPush) result.error = `le compte ${result.login} n’a pas le droit de publier dans ${repo.full}.`;
+    if (!result.canPush) result.error = t('githubApi.noPush', { login: result.login, repo: repo.full });
   } catch (error) {
     result.error = networkMessage(error);
   }
@@ -231,7 +235,7 @@ function toRelease(item) {
 /** Releases de CV publiées dans le dépôt (les releases de l'application sont ignorées). */
 export async function listReleases() {
   const { token } = await resolveToken();
-  if (!token) throw new Error('aucun jeton GitHub configuré.');
+  if (!token) throw new Error(t('githubApi.noToken'));
   const repo = await targetRepo();
   const releases = [];
   for (let page = 1; page <= 10; page += 1) {
@@ -259,17 +263,17 @@ export async function listReleases() {
 export async function publishRelease(payload, { makePdf, onProgress = () => {} }) {
   const tagError = validateCvTag(payload.tag);
   if (tagError) throw new Error(tagError);
-  if (!payload.files?.length) throw new Error('aucun fichier à publier.');
+  if (!payload.files?.length) throw new Error(t('githubApi.noFile'));
 
   const { token } = await resolveToken();
-  if (!token) throw new Error('aucun jeton GitHub configuré (voir Paramètres › Publication sur GitHub).');
+  if (!token) throw new Error(t('githubApi.noTokenSettings'));
   const repo = await targetRepo();
   const base = `/repos/${repo.owner}/${repo.repo}`;
 
   // Tag déjà utilisé ?
   try {
     await request(token, 'GET', `${base}/releases/tags/${encodeURIComponent(payload.tag)}`);
-    throw Object.assign(new Error('une release porte déjà ce tag : en choisir un autre.'), { status: 409 });
+    throw Object.assign(new Error(t('githubApi.tagTaken')), { status: 409 });
   } catch (error) {
     if (error.status !== 404) throw new Error(networkMessage(error), { cause: error });
   }
@@ -325,10 +329,9 @@ export async function publishRelease(payload, { makePdf, onProgress = () => {} }
 
 /** Supprime une release de CV, et son tag. */
 export async function deleteRelease({ id, tag }) {
-  if (!String(tag || '').startsWith(CV_TAG_PREFIX))
-    throw new Error('seules les releases de CV peuvent être supprimées ici.');
+  if (!String(tag || '').startsWith(CV_TAG_PREFIX)) throw new Error(t('githubApi.onlyCvReleases'));
   const { token } = await resolveToken();
-  if (!token) throw new Error('aucun jeton GitHub configuré.');
+  if (!token) throw new Error(t('githubApi.noToken'));
   const repo = await targetRepo();
   const base = `/repos/${repo.owner}/${repo.repo}`;
   try {

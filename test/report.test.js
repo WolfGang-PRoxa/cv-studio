@@ -9,13 +9,13 @@ describe('signalement', () => {
   test('corps avec environnement, sans journal', () => {
     const body = reportBody(input);
     assert.match(body, /## Description\nL’export PDF échoue/);
-    assert.match(body, /- CV Studio : 0\.9\.0\n- Système : Windows 10\.0\.26100 \(x64\)$/);
-    assert.doesNotMatch(body, /Journal/);
+    assert.match(body, /- CV Studio: 0\.9\.0\n- System: Windows 10\.0\.26100 \(x64\)$/);
+    assert.doesNotMatch(body, /## Log/);
   });
 
   test('journal joint dans un bloc de texte', () => {
     const body = reportBody({ ...input, logLines: ['a', 'b'] });
-    assert.match(body, /## Journal \(2 dernières lignes\)\n\n```text\na\nb\n```$/);
+    assert.match(body, /## Log \(last 2 lines\)\n\n```text\na\nb\n```$/);
   });
 
   test('un journal trop long perd ses lignes les plus anciennes', () => {
@@ -29,7 +29,7 @@ describe('signalement', () => {
   test('adresse « New issue » du dépôt, titre par défaut', () => {
     const url = new URL(issueUrl('WolfGang-PRoxa/cv-studio', input));
     assert.equal(url.origin + url.pathname, 'https://github.com/WolfGang-PRoxa/cv-studio/issues/new');
-    assert.equal(url.searchParams.get('title'), 'Problème dans CV Studio');
+    assert.equal(url.searchParams.get('title'), 'Problem in CV Studio');
     assert.match(url.searchParams.get('body'), /0\.9\.0/);
   });
 });

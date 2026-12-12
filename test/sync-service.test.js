@@ -45,7 +45,7 @@ describe('client du service de synchronisation', () => {
       base: 'https://service.test',
       fetchImpl: fakeFetch({ [`GET /v1/blobs/${bad}`]: { body: text } }),
     });
-    await assert.rejects(altered.read(bad), /altéré/);
+    await assert.rejects(altered.read(bad), /altered/);
   });
 
   it('traduit les réponses du service en erreurs', async () => {
@@ -61,8 +61,14 @@ describe('client du service de synchronisation', () => {
     await assert.rejects(client.write('base', '', {}), (e) => e.code === 'conflict' && e.status === 409);
     await assert.rejects(
       client.remove('base', 'a'.repeat(64)),
-      (e) => e.code === 'quota' && /^l'espace/.test(e.message),
+      (e) => e.code === 'quota' && /^the sync space of this account is full/.test(e.message),
     );
+    // Erreur sans code connu : message du service, avec son statut.
+    const other = createClient({
+      base: 'https://service.test',
+      fetchImpl: fakeFetch({ 'GET /v1/items': { status: 400, body: { error: 'Invalid request.' } } }),
+    });
+    await assert.rejects(other.items(), (e) => e.message === 'sync service error (400): Invalid request.');
     const offline = createClient({
       fetchImpl: async () => {
         throw new TypeError('fetch failed');
@@ -114,7 +120,7 @@ describe('connexion par le navigateur', () => {
     assert.equal(exchanged.length, 1);
     assert.equal(exchanged[0].code, 'code-unique');
     await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.match(page, /Connexion réussie/);
+    assert.match(page, /Signed in/);
   });
 
   it('ajoute un compte au compte du poste connecté (liaison)', async () => {
@@ -165,7 +171,7 @@ describe('connexion par le navigateur', () => {
     );
     assert.equal(seen[0][2].provider, 'google');
     await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.match(page, /permet maintenant lui aussi/);
+    assert.match(page, /can now also sign in/);
   });
 
   it('peut être annulée', async () => {

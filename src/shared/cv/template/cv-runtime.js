@@ -3,6 +3,23 @@
   const settings = root.dataset;
   root.classList.add('js');
 
+  // Textes fixes dans la langue du CV, intégrés par le générateur (anglais s'ils manquent).
+  const texts = {
+    copied: 'Copied!',
+    copiedToClipboard: 'Copied to the clipboard',
+    copyFailed: 'Copy failed',
+    copyUnavailable: 'Copy unavailable',
+    darkMode: 'Dark mode',
+    lightMode: 'Light mode',
+    switchToDark: 'Switch to dark mode',
+    switchToLight: 'Switch to light mode',
+  };
+  try {
+    Object.assign(texts, JSON.parse(document.getElementById('cv-texts')?.textContent || '{}'));
+  } catch {
+    // Les textes anglais restent en place.
+  }
+
   // Restaure le thème choisi lors d'une visite précédente.
   try {
     const savedTheme = localStorage.getItem('cv-theme');
@@ -49,7 +66,7 @@
     temporary.select();
     const copied = document.execCommand('copy');
     temporary.remove();
-    if (!copied) throw new Error('Copie indisponible');
+    if (!copied) throw new Error(texts.copyUnavailable);
   }
 
   document.querySelectorAll('.copy-button').forEach((button) => {
@@ -60,17 +77,17 @@
         await copyToClipboard(button.dataset.copy);
         button.classList.remove('copy-error');
         button.classList.add('is-copied');
-        feedback.textContent = 'Copié !';
-        button.setAttribute('aria-label', 'Information copiée dans le presse-papiers');
+        feedback.textContent = texts.copied;
+        button.setAttribute('aria-label', texts.copiedToClipboard);
       } catch {
         button.classList.remove('is-copied');
         button.classList.add('copy-error');
-        feedback.textContent = 'Copie impossible';
+        feedback.textContent = texts.copyFailed;
       }
       window.clearTimeout(button.feedbackTimer);
       button.feedbackTimer = window.setTimeout(() => {
         button.classList.remove('is-copied', 'copy-error');
-        feedback.textContent = 'Copié !';
+        feedback.textContent = texts.copied;
         button.setAttribute('aria-label', restingLabel);
       }, 1600);
     });
@@ -85,9 +102,9 @@
       const isDark = theme === 'dark';
       root.dataset.theme = isDark ? 'dark' : 'light';
       themeButton.setAttribute('aria-pressed', String(isDark));
-      themeButton.setAttribute('aria-label', isDark ? 'Activer le mode jour' : 'Activer le mode nuit');
-      themeButton.title = isDark ? 'Activer le mode jour' : 'Activer le mode nuit';
-      themeButton.querySelector('.rail-label').textContent = isDark ? 'Mode jour' : 'Mode nuit';
+      themeButton.setAttribute('aria-label', isDark ? texts.switchToLight : texts.switchToDark);
+      themeButton.title = isDark ? texts.switchToLight : texts.switchToDark;
+      themeButton.querySelector('.rail-label').textContent = isDark ? texts.lightMode : texts.darkMode;
       moonIcon.hidden = isDark;
       sunIcon.hidden = !isDark;
       if (save) {

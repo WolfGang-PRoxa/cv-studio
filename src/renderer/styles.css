@@ -1623,6 +1623,12 @@ textarea.input {
   text-align: left;
   cursor: pointer;
 }
+.choice.is-suggested {
+  border-color: var(--accent);
+}
+.input--language {
+  width: min(260px, 100%);
+}
 .choice:hover,
 .choice:focus-visible {
   border-color: var(--accent);

@@ -1,3 +1,4 @@
+import { getLocale, t } from '../i18n.js';
 // Bibliothèque d'icônes du CV.
 // - kind "stroke" : icône au trait (24×24), couleur héritée du texte.
 // - kind "fill"   : icône pleine (24×24), couleur héritée du texte.
@@ -191,8 +192,8 @@ export const ICONS = {
 export function iconChoices({ logos = true } = {}) {
   return Object.entries(ICONS)
     .filter(([, icon]) => logos || icon.kind !== 'logo')
-    .map(([value, icon]) => ({ value, label: icon.label, kind: icon.kind }))
-    .sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+    .map(([value, icon]) => ({ value, label: icon.kind === 'logo' ? icon.label : t(`icon.${value}`), kind: icon.kind }))
+    .sort((a, b) => a.label.localeCompare(b.label, getLocale()));
 }
 
 /**

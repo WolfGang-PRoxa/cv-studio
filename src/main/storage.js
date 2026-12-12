@@ -5,17 +5,23 @@
 //   sync-state.json état de la dernière synchronisation distante (AppData)
 
 import { app } from 'electron';
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { renamedAppRepo } from '../shared/github-tags.js';
+import { getLanguage, isLanguage, languageFromTags, savedLanguage, setLanguage, t } from '../shared/i18n.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const SHARED_DIR = path.join(here, '..', 'shared');
-const BUNDLED_BASE = path.join(SHARED_DIR, 'cv', 'sample-cv.json');
+/** CV d'exemple livré avec l'application, dans chaque langue de l'interface. */
+const bundledBaseFile = (lang) =>
+  path.join(SHARED_DIR, 'cv', lang === 'fr' ? 'sample-cv.json' : `sample-cv.${lang}.json`);
 
 export const DEFAULT_SETTINGS = {
+  // Langue de l'interface ('en' ou 'fr') ; null tant qu'elle n'a pas été choisie (nouvelle installation).
+  language: null,
   autoUpdate: true,
   appTheme: 'system',
   // Publication des CV en releases GitHub. `repo` vide : dépôt de l'application.
@@ -85,8 +91,20 @@ async function writeJson(file, value) {
 
 /* -- CV de référence ------------------------------------------------ */
 
-export async function readBundledBase() {
-  return JSON.parse(await fs.readFile(BUNDLED_BASE, 'utf8'));
+export async function readBundledBase(lang = getLanguage()) {
+  return JSON.parse(await fs.readFile(bundledBaseFile(isLanguage(lang) ? lang : 'en'), 'utf8'));
+}
+
+/**
+ * Au premier choix de langue, le CV d'exemple écrit avant ce choix est remplacé par celui de la
+ * langue choisie, tant qu'il n'a jamais été enregistré.
+ */
+export async function matchSampleToLanguage(lang) {
+  const base = await readJson(paths.base(), null);
+  if (!base || base.savedAt || base.document?.lang === lang) return false;
+  const sample = await readBundledBase(lang);
+  await writeJson(paths.base(), sample);
+  return true;
 }
 
 export async function readBase() {
@@ -121,7 +139,7 @@ export async function listCvs() {
 }
 
 export async function writeCv(cv) {
-  if (!cv?.id) throw new Error('CV sans identifiant');
+  if (!cv?.id) throw new Error(t('storage.cvWithoutId'));
   const now = new Date().toISOString();
   // contentUpdatedAt ne change que si le contenu affiché change (instantané ou éléments
   // masqués) : renommer ou enregistrer une publication ne compte pas comme une modification.
@@ -142,6 +160,37 @@ export async function deleteCv(id) {
 }
 
 /* -- Paramètres ----------------------------------------------------- */
+
+/**
+ * Langue de l'interface au démarrage (lecture synchrone, avant le journal). Une installation d'avant
+ * la 0.10.0 (settings.json sans clé `language`, ou des données déjà là) garde le français sans rien
+ * demander. Une nouvelle installation reçoit `language: null` : la fenêtre propose alors le choix, et
+ * le reproposera tant qu'il n'est pas fait. En attendant, la langue du système est utilisée.
+ * @param {string[]} systemTags  langues préférées du système (« fr-FR », « en-US »…)
+ * @returns {string | null} la langue enregistrée, ou null si elle reste à choisir
+ */
+export function initLanguage(systemTags) {
+  const file = paths.settings();
+  let stored;
+  try {
+    stored = JSON.parse(fsSync.readFileSync(file, 'utf8'));
+  } catch {
+    stored = null;
+  }
+  const hasData =
+    fsSync.existsSync(path.join(appDataDir(), 'base.json')) || fsSync.existsSync(path.join(appDataDir(), 'cvs'));
+  const { language: saved, write } = savedLanguage(stored, hasData);
+  if (write) {
+    try {
+      fsSync.mkdirSync(path.dirname(file), { recursive: true });
+      fsSync.writeFileSync(file, JSON.stringify({ ...(stored || {}), language: saved }, null, 2), 'utf8');
+    } catch {
+      // Pas d'écriture possible : même résultat au prochain lancement.
+    }
+  }
+  setLanguage(saved || languageFromTags(systemTags));
+  return saved;
+}
 
 export async function readSettings() {
   const stored = await readJson(paths.settings(), {});

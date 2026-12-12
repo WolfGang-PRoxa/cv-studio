@@ -2,6 +2,7 @@
 
 import { renderCvHtml } from '../../shared/cv/render.js';
 import { normalizeCv } from '../../shared/cv/schema.js';
+import { getLanguage } from '../../shared/i18n.js';
 
 const api = window.studio;
 
@@ -92,6 +93,12 @@ export async function deleteCv(id) {
 }
 
 /* -- Paramètres ----------------------------------------------------- */
+
+/** Enregistre la langue ; si elle change, la fenêtre se recharge (sur la vue `view`) pour que tous les textes la suivent. */
+export async function setAppLanguage(lang, view = 'library') {
+  await saveSettings({ language: lang });
+  if (lang !== getLanguage()) location.search = `?view=${view}`;
+}
 
 export async function saveSettings(partial) {
   state.settings = await api.saveSettings(partial);

@@ -6,6 +6,7 @@ import { iconSvg } from './icons.js';
 import { escapeAttr, escapeHtml, plain, rich, textOnly } from './markup.js';
 import { normalizeCv } from './schema.js';
 import { clone } from './ids.js';
+import { cvText, cvTextLanguage, runtimeTexts } from './cv-text.js';
 
 /* ------------------------------------------------------------------ */
 /* Masquage                                                           */
@@ -50,6 +51,9 @@ function createContext(options) {
   const preview = options.preview || null;
   return {
     preview,
+    lang: cvTextLanguage(options.lang),
+    /** Texte fixe du CV, dans la langue du CV. */
+    text: (key, vars) => cvText(options.lang, key, vars),
     instant: Boolean(options.instant || preview?.instant),
     /** Attribut d'identification, seulement dans l'aperçu de l'éditeur. */
     mark: (id) => (preview && id ? ` data-cv-id="${escapeAttr(id)}"` : ''),
@@ -74,11 +78,11 @@ function renderContact(contact, ctx) {
   switch (contact.type) {
     case 'phone':
     case 'email': {
-      const label = contact.type === 'phone' ? 'Copier le numéro de téléphone' : 'Copier l’adresse e-mail';
-      return `<button class="contact-item copy-button" type="button" data-copy="${escapeAttr(textOnly(contact.value))}" aria-label="${label}" title="Cliquer pour copier"${mark}>
+      const label = ctx.text(contact.type === 'phone' ? 'copyPhone' : 'copyEmail');
+      return `<button class="contact-item copy-button" type="button" data-copy="${escapeAttr(textOnly(contact.value))}" aria-label="${escapeAttr(label)}" title="${escapeAttr(ctx.text('clickToCopy'))}"${mark}>
             ${icon}
             <span class="contact-value">${value}</span>
-            <span class="copy-feedback" aria-hidden="true">Copié !</span>
+            <span class="copy-feedback" aria-hidden="true">${escapeHtml(ctx.text('copied'))}</span>
           </button>`;
     }
     case 'location': {
@@ -86,7 +90,7 @@ function renderContact(contact, ctx) {
       const href = /^https?:\/\//i.test(query)
         ? query
         : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-      return `<a class="contact-item location-link" href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir la localisation de ${escapeAttr(textOnly(contact.value))} dans Google Maps" title="Ouvrir dans Google Maps"${mark}>
+      return `<a class="contact-item location-link" href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeAttr(ctx.text('mapsLocation', { place: textOnly(contact.value) }))}" title="${escapeAttr(ctx.text('mapsOpen'))}"${mark}>
             ${icon}
             <span class="contact-value">${value}</span>
             <span class="location-arrow" aria-hidden="true">↗</span>
@@ -123,7 +127,7 @@ function renderHero(cv, ctx) {
         </div>
         ${
           contacts.length
-            ? `<nav class="contact-grid" aria-label="Coordonnées">
+            ? `<nav class="contact-grid" aria-label="${escapeAttr(ctx.text('contactDetails'))}">
           ${contacts.map((c) => renderContact(c, ctx)).join('\n          ')}
         </nav>`
             : ''
@@ -204,7 +208,7 @@ function renderDetailComponent(component, ctx) {
           ${iconSvg(component.icon, { strokeWidth: 1.8 })}
         </span>
         <div class="detail-profile-name"><strong>${plain(component.name)}</strong><span>${plain(component.subtitle)}</span></div>
-        ${component.url ? `<a class="detail-external-link" href="${escapeAttr(component.url)}" target="_blank" rel="noopener noreferrer">${plain(component.linkLabel || 'Ouvrir')} ${iconSvg('external', { strokeWidth: 2 })}</a>` : ''}
+        ${component.url ? `<a class="detail-external-link" href="${escapeAttr(component.url)}" target="_blank" rel="noopener noreferrer">${plain(component.linkLabel || ctx.text('open'))} ${iconSvg('external', { strokeWidth: 2 })}</a>` : ''}
       </div>`;
     case 'projects':
       return `<div class="detail-projects"${mark}>
@@ -219,7 +223,7 @@ function renderDetailComponent(component, ctx) {
           </div>
           ${project.text ? `<p>${rich(project.text)}</p>` : ''}
           ${project.tags?.length ? `<div class="project-tags">${project.tags.map((tag) => `<span${ctx.mark(tag.id)}>${plain(tag.text)}</span>`).join('')}</div>` : ''}
-          ${project.url ? `<a class="project-link" href="${escapeAttr(project.url)}" target="_blank" rel="noopener noreferrer">${plain(project.linkLabel || 'Voir le projet')} ${iconSvg('arrow-up-right', { strokeWidth: 2 })}</a>` : ''}
+          ${project.url ? `<a class="project-link" href="${escapeAttr(project.url)}" target="_blank" rel="noopener noreferrer">${plain(project.linkLabel || ctx.text('viewProject'))} ${iconSvg('arrow-up-right', { strokeWidth: 2 })}</a>` : ''}
         </article>`,
           )
           .join('\n        ')}
@@ -312,10 +316,10 @@ function hasDetail(block) {
   return Boolean(block.detail && block.detail.enabled !== false && block.detail.components?.length);
 }
 
-function interactiveAttrs(block, labelText) {
+function interactiveAttrs(block, labelText, ctx) {
   if (!hasDetail(block)) return '';
   const title = textOnly(block.detail.title || labelText);
-  return ` role="button" tabindex="0" aria-haspopup="dialog" aria-controls="detail-modal" aria-expanded="false" aria-label="Ouvrir le détail : ${escapeAttr(title)}" data-detail="${escapeAttr(block.id)}"`;
+  return ` role="button" tabindex="0" aria-haspopup="dialog" aria-controls="detail-modal" aria-expanded="false" aria-label="${escapeAttr(ctx.text('openDetail', { title }))}" data-detail="${escapeAttr(block.id)}"`;
 }
 
 function renderBlock(block, cv, ctx) {
@@ -324,7 +328,7 @@ function renderBlock(block, cv, ctx) {
   const interactive = hasDetail(block);
   switch (block.type) {
     case 'banner':
-      return `<section class="availability reveal"${reveal} aria-label="${escapeAttr(textOnly(block.label) || 'Information')}"${mark}>
+      return `<section class="availability reveal"${reveal} aria-label="${escapeAttr(textOnly(block.label) || ctx.text('information'))}"${mark}>
         <div class="availability-icon" aria-hidden="true">${iconSvg(block.icon, { strokeWidth: 2 })}</div>
         <div>${block.label ? `<span class="availability-label">${plain(block.label)}</span>` : ''}<p>${rich(block.text)}</p></div>
       </section>`;
@@ -347,7 +351,7 @@ function renderBlock(block, cv, ctx) {
             </div>
           </section>`;
     case 'panel':
-      return `<section class="side-panel reveal${interactive ? ' interactive-box' : ''}"${reveal}${interactiveAttrs(block, block.title)} aria-labelledby="${block.id}-title"${mark}>
+      return `<section class="side-panel reveal${interactive ? ' interactive-box' : ''}"${reveal}${interactiveAttrs(block, block.title, ctx)} aria-labelledby="${block.id}-title"${mark}>
             <h2 class="section-heading" id="${block.id}-title"><span class="heading-mark"></span>${plain(block.title)}</h2>
             ${(block.components || [])
               .map((c) => renderSummaryComponent(c, ctx))
@@ -360,7 +364,7 @@ function renderBlock(block, cv, ctx) {
             <span class="github-icon" aria-hidden="true">${iconSvg(block.icon, { strokeWidth: 1.9 })}</span>
           `;
       if (interactive) {
-        return `<div class="side-panel github-card reveal interactive-box"${reveal}${interactiveAttrs(block, block.label)}${mark}>${inner}</div>`;
+        return `<div class="side-panel github-card reveal interactive-box"${reveal}${interactiveAttrs(block, block.label, ctx)}${mark}>${inner}</div>`;
       }
       if (block.url) {
         return `<a class="side-panel github-card reveal"${reveal} href="${escapeAttr(block.url)}" target="_blank" rel="noopener noreferrer"${mark}>${inner}</a>`;
@@ -368,7 +372,7 @@ function renderBlock(block, cv, ctx) {
       return `<div class="side-panel github-card reveal"${reveal}${mark}>${inner}</div>`;
     }
     case 'score':
-      return `<section class="side-panel reveal${interactive ? ' interactive-box' : ''}"${reveal}${interactiveAttrs(block, block.title)} aria-labelledby="${block.id}-title"${mark}>
+      return `<section class="side-panel reveal${interactive ? ' interactive-box' : ''}"${reveal}${interactiveAttrs(block, block.title, ctx)} aria-labelledby="${block.id}-title"${mark}>
             <div class="pix-head"><h3 id="${block.id}-title">${plain(block.title)}</h3>${block.score ? `<span class="pix-score">${plain(block.score)}</span>` : ''}</div>
             ${block.image ? `<img class="pix-image" src="${escapeAttr(block.image)}" alt="${escapeAttr(block.imageAlt || '')}">` : ''}
           </section>`;
@@ -417,15 +421,15 @@ function renderTemplates(cv, ctx) {
     .join('\n\n    ');
 }
 
-const MODAL = `<div class="detail-overlay" id="detail-modal" aria-hidden="true">
+const modal = (ctx) => `<div class="detail-overlay" id="detail-modal" aria-hidden="true">
       <section class="detail-dialog" role="dialog" aria-modal="true" aria-labelledby="detail-title" aria-describedby="detail-subtitle" tabindex="-1">
         <header class="detail-header">
           <div class="detail-heading-copy">
-            <span class="detail-kicker" id="detail-kicker">Vue détaillée</span>
-            <h2 class="detail-title" id="detail-title">Détails</h2>
-            <p class="detail-subtitle" id="detail-subtitle">Informations complémentaires</p>
+            <span class="detail-kicker" id="detail-kicker">${escapeHtml(ctx.text('detailKicker'))}</span>
+            <h2 class="detail-title" id="detail-title">${escapeHtml(ctx.text('details'))}</h2>
+            <p class="detail-subtitle" id="detail-subtitle">${escapeHtml(ctx.text('moreInformation'))}</p>
           </div>
-          <button class="detail-close" id="detail-close" type="button" aria-label="Fermer la fenêtre de détail">
+          <button class="detail-close" id="detail-close" type="button" aria-label="${escapeAttr(ctx.text('closeDetail'))}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg>
           </button>
         </header>
@@ -433,28 +437,28 @@ const MODAL = `<div class="detail-overlay" id="detail-modal" aria-hidden="true">
         <footer class="detail-footer">
           <span></span>
           <button class="detail-back" id="detail-back" type="button">
-            Retour au CV
+            ${escapeHtml(ctx.text('back'))}
           </button>
         </footer>
       </section>
     </div>`;
 
-function renderRail(cv) {
+function renderRail(cv, ctx) {
   const { download, theme } = cv.actions;
   if (!download && !theme) return '';
-  return `<aside class="action-rail" aria-label="Actions de la page">
+  return `<aside class="action-rail" aria-label="${escapeAttr(ctx.text('actions'))}">
         ${
           download
-            ? `<button class="rail-button" id="download-pdf" type="button" title="Télécharger / Imprimer" aria-label="Télécharger / Imprimer">
-          <span class="rail-label">Télécharger / Imprimer</span>
+            ? `<button class="rail-button" id="download-pdf" type="button" title="${escapeAttr(ctx.text('download'))}" aria-label="${escapeAttr(ctx.text('download'))}">
+          <span class="rail-label">${escapeHtml(ctx.text('download'))}</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>
         </button>`
             : ''
         }
         ${
           theme
-            ? `<button class="rail-button theme-button" id="toggle-theme" type="button" title="Activer le mode nuit" aria-label="Activer le mode nuit" aria-pressed="false">
-          <span class="rail-label">Mode nuit</span>
+            ? `<button class="rail-button theme-button" id="toggle-theme" type="button" title="${escapeAttr(ctx.text('switchToDark'))}" aria-label="${escapeAttr(ctx.text('switchToDark'))}" aria-pressed="false">
+          <span class="rail-label">${escapeHtml(ctx.text('darkMode'))}</span>
           <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 14.1A8.7 8.7 0 0 1 9.9 3.2 8.8 8.8 0 1 0 20.8 14.1Z"/></svg>
           <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
         </button>`
@@ -509,7 +513,7 @@ function htmlAttributes(cv, ctx) {
  */
 export function renderCvHtml(cvInput, { hidden = [], css = '', runtime = '', preview = null, instant = false } = {}) {
   const cv = pruneHidden(normalizeCv(cvInput), hidden);
-  const ctx = createContext({ preview, instant });
+  const ctx = createContext({ preview, instant, lang: cv.document.lang });
   const anyDetail = [...cv.zones.top, ...cv.zones.main, ...cv.zones.side].some(hasDetail);
   const footer =
     cv.document.footerLeft || cv.document.footerRight
@@ -541,19 +545,20 @@ ${css}
           ${join(renderZone(cv, 'main', ctx))}
         </div>
 
-        <aside class="side-column" aria-label="Compétences et informations complémentaires">
+        <aside class="side-column" aria-label="${escapeAttr(ctx.text('sideColumn'))}">
           ${join(renderZone(cv, 'side', ctx))}
         </aside>
       </div>
       ${footer}
       </article>
-      ${renderRail(cv)}
+      ${renderRail(cv, ctx)}
     </div>
 
-    ${anyDetail ? MODAL : ''}
+    ${anyDetail ? modal(ctx) : ''}
 
     ${renderTemplates(cv, ctx)}
   </main>
+  <script type="application/json" id="cv-texts">${JSON.stringify(runtimeTexts(cv.document.lang)).replace(/</g, '\\u003c')}</script>
   <script>
 ${runtime}
   </script>

@@ -4,6 +4,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 const invoke = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
 
 contextBridge.exposeInMainWorld('studio', {
+  // Langue de l'interface ('en' ou 'fr'), connue avant le chargement des modules de la fenêtre.
+  language: ipcRenderer.sendSync('app:language'),
   getAppInfo: () => invoke('app:info'),
   getTemplate: () => invoke('template:get'),
 

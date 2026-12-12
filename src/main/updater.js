@@ -11,6 +11,7 @@ import { app } from 'electron';
 import updaterPackage from 'electron-updater';
 
 import * as log from './logger.js';
+import { t } from '../shared/i18n.js';
 
 const { autoUpdater } = updaterPackage;
 
@@ -20,9 +21,9 @@ let configured = false;
 
 /** Message d'erreur lisible : première ligne seulement, sans le détail HTTP. */
 function shortMessage(error) {
-  const text = String(error?.message || error || 'Erreur inconnue');
-  if (/\b404\b/.test(text)) return 'aucune version publiée n’a été trouvée sur GitHub.';
-  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::ERR_/i.test(text)) return 'connexion à GitHub impossible.';
+  const text = String(error?.message || error || t('error.unknown'));
+  if (/\b404\b/.test(text)) return t('update.error.noRelease');
+  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::ERR_/i.test(text)) return t('update.error.offline');
   const firstLine = text.split('\n')[0].trim();
   return firstLine.length > 160 ? `${firstLine.slice(0, 157)}…` : firstLine;
 }
@@ -39,7 +40,7 @@ function configure() {
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on('checking-for-update', () => emit({ state: 'checking' }));
   autoUpdater.on('update-available', (info) => {
-    log.info('mise à jour', `Version ${info.version} disponible`);
+    log.info('update', t('log.updateAvailable', { version: info.version }));
     emit({ state: 'available', version: info.version });
   });
   autoUpdater.on('update-not-available', () => emit({ state: 'up-to-date' }));
@@ -47,11 +48,11 @@ function configure() {
     emit({ state: 'downloading', percent: Math.round(progress.percent) }),
   );
   autoUpdater.on('update-downloaded', (info) => {
-    log.info('mise à jour', `Version ${info.version} téléchargée`);
+    log.info('update', t('log.updateDownloaded', { version: info.version }));
     emit({ state: 'downloaded', version: info.version });
   });
   autoUpdater.on('error', (error) => {
-    log.warn('mise à jour', error);
+    log.warn('update', error);
     emit({ state: 'error', message: shortMessage(error) });
   });
 }
@@ -68,7 +69,7 @@ export async function checkForUpdates() {
   if (!app.isPackaged) {
     emit({
       state: 'unavailable',
-      message: 'Les mises à jour ne concernent que la version installée de l’application.',
+      message: t('update.devOnly'),
     });
     return lastStatus;
   }

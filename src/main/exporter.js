@@ -4,6 +4,7 @@
 import { app, BrowserWindow, dialog, shell } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { t } from '../shared/i18n.js';
 
 function safeFileName(name, extension) {
   const base =
@@ -23,9 +24,9 @@ async function writeTempHtml(html, name = 'apercu') {
 
 export async function exportHtml(parent, { html, name }) {
   const { canceled, filePath } = await dialog.showSaveDialog(parent, {
-    title: 'Exporter le CV en HTML',
+    title: t('export.htmlTitle'),
     defaultPath: path.join(app.getPath('documents'), safeFileName(name, 'html')),
-    filters: [{ name: 'Page web', extensions: ['html'] }],
+    filters: [{ name: t('export.webPage'), extensions: ['html'] }],
   });
   if (canceled || !filePath) return { canceled: true };
   await fs.writeFile(filePath, html, 'utf8');
@@ -34,9 +35,9 @@ export async function exportHtml(parent, { html, name }) {
 
 export async function exportPdf(parent, { html, name }) {
   const { canceled, filePath } = await dialog.showSaveDialog(parent, {
-    title: 'Exporter le CV en PDF',
+    title: t('export.pdfTitle'),
     defaultPath: path.join(app.getPath('documents'), safeFileName(name, 'pdf')),
-    filters: [{ name: 'Document PDF', extensions: ['pdf'] }],
+    filters: [{ name: t('export.pdfDocument'), extensions: ['pdf'] }],
   });
   if (canceled || !filePath) return { canceled: true };
   await fs.writeFile(filePath, await renderPdfBuffer(html));
@@ -75,9 +76,9 @@ export async function openInBrowser({ html, name }) {
 
 export async function exportJson(parent, { data, name }) {
   const { canceled, filePath } = await dialog.showSaveDialog(parent, {
-    title: 'Exporter le CV de référence',
+    title: t('export.baseTitle'),
     defaultPath: path.join(app.getPath('documents'), safeFileName(name, 'json')),
-    filters: [{ name: 'Données JSON', extensions: ['json'] }],
+    filters: [{ name: t('export.jsonData'), extensions: ['json'] }],
   });
   if (canceled || !filePath) return { canceled: true };
   await fs.writeFile(filePath, JSON.stringify(data, null, 2), 'utf8');
@@ -86,9 +87,9 @@ export async function exportJson(parent, { data, name }) {
 
 export async function importJson(parent) {
   const { canceled, filePaths } = await dialog.showOpenDialog(parent, {
-    title: 'Importer un CV de référence',
+    title: t('export.importTitle'),
     properties: ['openFile'],
-    filters: [{ name: 'Données JSON', extensions: ['json'] }],
+    filters: [{ name: t('export.jsonData'), extensions: ['json'] }],
   });
   if (canceled || !filePaths?.length) return { canceled: true };
   const data = JSON.parse(await fs.readFile(filePaths[0], 'utf8'));

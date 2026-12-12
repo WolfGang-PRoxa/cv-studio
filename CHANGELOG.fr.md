@@ -8,6 +8,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Unreleased]
 
+### Ajouts
+
+- Interface en anglais, avec le français toujours proposé : Paramètres › Langue passe de l'une à l'autre à tout moment. Une nouvelle installation demande la langue au premier lancement (celle du système est suggérée) ; un poste qui utilisait déjà CV Studio reste en français sans rien demander. En anglais, les dates suivent le format britannique (jour/mois). Le journal des erreurs est écrit dans la langue choisie.
+- CV d'exemple en anglais pour une nouvelle installation en anglais.
+- Les textes fixes d'un CV (boutons de copie et de téléchargement, mode jour/nuit, fenêtre détaillée, libellés d'accessibilité) suivent la langue du CV lui-même (son champ « Langue du document »), pas celle de l'application : un CV en anglais reste entièrement en anglais.
+
 ### Modifications
 
 - Barres de défilement assorties à l'application : curseur fin et arrondi à ses couleurs, sans flèches, en thème clair et sombre. Les zones qui défilent gardent la place de la barre en permanence : le contenu ne se décale plus quand une barre apparaît.

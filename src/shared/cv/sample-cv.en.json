@@ -1,0 +1,644 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "document": {
+    "title": "Camille Martin — CV",
+    "description": "Sample CV from CV Studio: Camille Martin, a fictional person.",
+    "lang": "en",
+    "footerLeft": "",
+    "footerRight": ""
+  },
+  "animations": {
+    "cardArrive": true,
+    "cardArriveDuration": 850,
+    "reveal": "fade-up",
+    "revealDuration": 650,
+    "revealStagger": 65,
+    "tilt": true,
+    "tiltX": 1.6,
+    "tiltY": 2.2,
+    "hover": true,
+    "modal": "depth"
+  },
+  "actions": {
+    "download": true,
+    "theme": true,
+    "defaultTheme": "light"
+  },
+  "hero": {
+    "id": "hero",
+    "photo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NDAiIGhlaWdodD0iNDYyIiB2aWV3Qm94PSIwIDAgNDQwIDQ2MiI+CjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2RiZTRmMyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2I5YzdlMCIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPgo8cmVjdCB3aWR0aD0iNDQwIiBoZWlnaHQ9IjQ2MiIgZmlsbD0idXJsKCNnKSIvPgo8Y2lyY2xlIGN4PSIyMjAiIGN5PSIxODAiIHI9Ijg2IiBmaWxsPSIjN2Y5M2I4Ii8+CjxwYXRoIGQ9Ik02MCA0NjJjOC0xMDQgNzYtMTY2IDE2MC0xNjZzMTUyIDYyIDE2MCAxNjZ6IiBmaWxsPSIjN2Y5M2I4Ii8+Cjwvc3ZnPg==",
+    "photoAlt": "Photo of Camille Martin",
+    "firstName": "Camille",
+    "lastName": "Martin",
+    "subtitle": "Computer science student in Nantes",
+    "contacts": [
+      {
+        "id": "contact-phone",
+        "type": "phone",
+        "value": "06 00 00 00 00",
+        "url": "",
+        "icon": "phone"
+      },
+      {
+        "id": "contact-location",
+        "type": "location",
+        "value": "Nantes",
+        "url": "Nantes, France",
+        "icon": "pin"
+      },
+      {
+        "id": "contact-email",
+        "type": "email",
+        "value": "camille.martin@example.com",
+        "url": "",
+        "icon": "mail"
+      },
+      {
+        "id": "contact-licence",
+        "type": "text",
+        "value": "Driving licence",
+        "url": "",
+        "icon": "license"
+      }
+    ]
+  },
+  "zones": {
+    "top": [
+      {
+        "id": "blk-availability",
+        "type": "banner",
+        "icon": "calendar-check",
+        "label": "Availability",
+        "text": "Looking for a ten-week internship from April",
+        "animation": "inherit"
+      }
+    ],
+    "main": [
+      {
+        "id": "blk-formations",
+        "type": "timeline",
+        "title": "Education",
+        "animation": "inherit",
+        "items": [
+          {
+            "id": "item-but",
+            "date": "2024 - 2027",
+            "title": "Bachelor’s degree in computer science (BUT)",
+            "meta": "University institute of technology · Nantes",
+            "details": [
+              {
+                "id": "det-but-1",
+                "text": "Application development track"
+              }
+            ]
+          },
+          {
+            "id": "item-bac",
+            "date": "2021 - 2024",
+            "title": "French baccalaureate, maths and computer science",
+            "meta": "Secondary school · Nantes",
+            "details": []
+          }
+        ]
+      },
+      {
+        "id": "blk-experiences",
+        "type": "timeline",
+        "title": "Work experience",
+        "animation": "inherit",
+        "items": [
+          {
+            "id": "item-support",
+            "date": "Summer 2026",
+            "title": "IT support assistant",
+            "meta": "Services company · 2 months",
+            "details": [
+              {
+                "id": "det-support-1",
+                "text": "Set up workstations and followed up on support requests"
+              }
+            ]
+          },
+          {
+            "id": "item-accueil",
+            "date": "Summer 2025",
+            "title": "Seasonal front desk agent",
+            "meta": "Tourist office · Nantes",
+            "details": [
+              {
+                "id": "det-accueil-1",
+                "text": "Welcomed visitors and answered questions by phone and email"
+              },
+              {
+                "id": "det-accueil-2",
+                "text": "Kept the visitor figures up to date"
+              }
+            ]
+          },
+          {
+            "id": "item-vendanges",
+            "date": "September 2024",
+            "title": "Grape harvest",
+            "meta": "Nantes vineyards",
+            "details": [
+              {
+                "id": "det-vendanges-1",
+                "text": "Outdoor teamwork"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "blk-generales",
+        "type": "timeline",
+        "title": "Other experience",
+        "animation": "inherit",
+        "items": [
+          {
+            "id": "item-hackathon",
+            "date": "March 2025",
+            "title": "Student hackathon",
+            "meta": "48 hours · Nantes",
+            "details": [
+              {
+                "id": "det-hackathon-1",
+                "text": "Car-sharing app prototype built in a team of four."
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "side": [
+      {
+        "id": "blk-skills",
+        "type": "panel",
+        "title": "Skills",
+        "animation": "inherit",
+        "components": [
+          {
+            "id": "cmp-skills-list",
+            "type": "bullets",
+            "items": [
+              {
+                "id": "sk-1",
+                "lead": "",
+                "text": "Curious, independent, a good listener"
+              },
+              {
+                "id": "sk-2",
+                "lead": "",
+                "text": "Organised and thorough in following up on tasks"
+              }
+            ]
+          },
+          {
+            "id": "cmp-skills-divider",
+            "type": "divider"
+          },
+          {
+            "id": "cmp-lang-heading",
+            "type": "subheading",
+            "text": "Languages"
+          },
+          {
+            "id": "cmp-lang-lines",
+            "type": "keyvalues",
+            "items": [
+              {
+                "id": "lang-fr",
+                "key": "French",
+                "value": "Native language"
+              },
+              {
+                "id": "lang-en",
+                "key": "English",
+                "value": "B2 level"
+              },
+              {
+                "id": "lang-es",
+                "key": "Spanish",
+                "value": "A2 level"
+              }
+            ]
+          }
+        ],
+        "detail": {
+          "id": "detail-skills",
+          "enabled": true,
+          "kicker": "Soft skills · Languages",
+          "title": "Skills and languages",
+          "subtitle": "Personal qualities and language levels.",
+          "components": [
+            {
+              "id": "cmp-skills-panels",
+              "type": "infopanels",
+              "items": [
+                {
+                  "id": "ip-qualities",
+                  "icon": "users",
+                  "title": "Personal qualities",
+                  "chips": [
+                    {
+                      "id": "q-1",
+                      "text": "Curious"
+                    },
+                    {
+                      "id": "q-2",
+                      "text": "Independent"
+                    },
+                    {
+                      "id": "q-3",
+                      "text": "Good listener"
+                    },
+                    {
+                      "id": "q-4",
+                      "text": "Organised"
+                    },
+                    {
+                      "id": "q-5",
+                      "text": "Thorough"
+                    }
+                  ],
+                  "lines": [],
+                  "note": ""
+                },
+                {
+                  "id": "ip-languages",
+                  "icon": "book",
+                  "title": "Languages",
+                  "chips": [],
+                  "lines": [
+                    {
+                      "id": "dl-fr",
+                      "key": "French",
+                      "value": "Native language"
+                    },
+                    {
+                      "id": "dl-en",
+                      "key": "English",
+                      "value": "B2 · Read, written, spoken"
+                    },
+                    {
+                      "id": "dl-es",
+                      "key": "Spanish",
+                      "value": "A2 · Basics"
+                    }
+                  ],
+                  "note": ""
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "blk-software",
+        "type": "panel",
+        "title": "Software",
+        "animation": "inherit",
+        "components": [
+          {
+            "id": "cmp-software-tags",
+            "type": "tags",
+            "items": [
+              {
+                "id": "sw-excel",
+                "text": "Excel"
+              },
+              {
+                "id": "sw-word",
+                "text": "Word"
+              },
+              {
+                "id": "sw-powerpoint",
+                "text": "PowerPoint"
+              },
+              {
+                "id": "sw-vscode",
+                "text": "VSCode"
+              },
+              {
+                "id": "sw-intellij",
+                "text": "IntelliJ IDEA"
+              },
+              {
+                "id": "sw-gimp",
+                "text": "Gimp"
+              }
+            ]
+          }
+        ],
+        "detail": {
+          "id": "detail-software",
+          "enabled": true,
+          "kicker": "Digital tools",
+          "title": "Software",
+          "subtitle": "Office, development and design applications.",
+          "components": [
+            {
+              "id": "cmp-software-tiles",
+              "type": "tiles",
+              "items": [
+                {
+                  "id": "tile-excel",
+                  "logo": "excel",
+                  "title": "Microsoft Excel",
+                  "subtitle": "Spreadsheet · Office"
+                },
+                {
+                  "id": "tile-word",
+                  "logo": "word",
+                  "title": "Microsoft Word",
+                  "subtitle": "Word processing"
+                },
+                {
+                  "id": "tile-powerpoint",
+                  "logo": "powerpoint",
+                  "title": "Microsoft PowerPoint",
+                  "subtitle": "Presentations"
+                },
+                {
+                  "id": "tile-vscode",
+                  "logo": "vscode",
+                  "title": "Visual Studio Code",
+                  "subtitle": "Code editor"
+                },
+                {
+                  "id": "tile-intellij",
+                  "logo": "intellij",
+                  "title": "IntelliJ IDEA",
+                  "subtitle": "Code editor"
+                },
+                {
+                  "id": "tile-gimp",
+                  "logo": "gimp",
+                  "title": "GIMP",
+                  "subtitle": "Image editing"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "blk-github",
+        "type": "linkcard",
+        "kicker": "Portfolio",
+        "label": "Portfolio (sample) ↗",
+        "icon": "github",
+        "url": "https://example.com/",
+        "animation": "inherit",
+        "detail": {
+          "id": "detail-github",
+          "enabled": true,
+          "kicker": "Portfolio · Development",
+          "title": "Portfolio",
+          "subtitle": "A selection of fictional personal projects.",
+          "components": [
+            {
+              "id": "cmp-gh-profile",
+              "type": "profile",
+              "icon": "github",
+              "name": "camille-martin",
+              "subtitle": "Sample profile",
+              "url": "https://example.com/",
+              "linkLabel": "Open the profile"
+            },
+            {
+              "id": "cmp-gh-label",
+              "type": "label",
+              "text": "Featured projects"
+            },
+            {
+              "id": "cmp-gh-projects",
+              "type": "projects",
+              "items": [
+                {
+                  "id": "proj-budget",
+                  "icon": "cube",
+                  "accent": "blue",
+                  "kind": "Web app",
+                  "title": "Shared budget",
+                  "text": "Web app to share the expenses of a flatshare: purchases are entered, repayments worked out automatically and the month’s accounts exported.",
+                  "tags": [
+                    {
+                      "id": "pt-b-1",
+                      "text": "JavaScript"
+                    },
+                    {
+                      "id": "pt-b-2",
+                      "text": "HTML/CSS"
+                    },
+                    {
+                      "id": "pt-b-3",
+                      "text": "SQLite"
+                    }
+                  ],
+                  "url": "https://example.com/",
+                  "linkLabel": "View the project"
+                },
+                {
+                  "id": "proj-quiz",
+                  "icon": "eye-off",
+                  "accent": "violet",
+                  "kind": "Mobile game",
+                  "title": "Quiz with friends",
+                  "text": "Small party quiz game: question lists, a timer, team scores and saved games.",
+                  "tags": [
+                    {
+                      "id": "pt-q-1",
+                      "text": "Kotlin"
+                    },
+                    {
+                      "id": "pt-q-2",
+                      "text": "Android"
+                    },
+                    {
+                      "id": "pt-q-3",
+                      "text": "JSON"
+                    }
+                  ],
+                  "url": "https://example.com/",
+                  "linkLabel": "View the project"
+                }
+              ]
+            },
+            {
+              "id": "cmp-gh-note",
+              "type": "note",
+              "text": "The projects and links in this sample CV are fictional."
+            }
+          ]
+        }
+      },
+      {
+        "id": "blk-pix",
+        "type": "score",
+        "title": "Digital skills certificate",
+        "score": "480 points",
+        "image": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0ODAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgNDgwIDMwMCI+CjxyZWN0IHdpZHRoPSI0ODAiIGhlaWdodD0iMzAwIiByeD0iMjQiIGZpbGw9IiNlZWYyZmIiLz4KPHJlY3QgeD0iMTYiIHk9IjE2IiB3aWR0aD0iNDQ4IiBoZWlnaHQ9IjI2OCIgcng9IjE2IiBmaWxsPSJub25lIiBzdHJva2U9IiM5YWFhZDAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWRhc2hhcnJheT0iOCA2Ii8+Cjx0ZXh0IHg9IjI0MCIgeT0iMTE4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iU2Vnb2UgVUksIEFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjMwIiBmaWxsPSIjNGE1YTgwIj5DZXJ0aWZpY2F0ZSAoc2FtcGxlKTwvdGV4dD4KPHRleHQgeD0iMjQwIiB5PSIxOTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJTZWdvZSBVSSwgQXJpYWwsIHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iNjQiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMyZjNmNjYiPjQ4MDwvdGV4dD4KPHRleHQgeD0iMjQwIiB5PSIyMzgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJTZWdvZSBVSSwgQXJpYWwsIHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IiM2YjdhYTAiPlBsYWNlaG9sZGVyIGltYWdlIHRvIHJlcGxhY2U8L3RleHQ+Cjwvc3ZnPg==",
+        "imageAlt": "Placeholder certificate image",
+        "animation": "inherit",
+        "detail": {
+          "id": "detail-pix",
+          "enabled": true,
+          "kicker": "Digital skills certificate",
+          "title": "Digital skills certificate",
+          "subtitle": "Certificate and score (sample).",
+          "components": [
+            {
+              "id": "cmp-pix-score",
+              "type": "score",
+              "label": "Digital skills certificate",
+              "value": "480 points"
+            },
+            {
+              "id": "cmp-pix-image",
+              "type": "image",
+              "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0ODAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgNDgwIDMwMCI+CjxyZWN0IHdpZHRoPSI0ODAiIGhlaWdodD0iMzAwIiByeD0iMjQiIGZpbGw9IiNlZWYyZmIiLz4KPHJlY3QgeD0iMTYiIHk9IjE2IiB3aWR0aD0iNDQ4IiBoZWlnaHQ9IjI2OCIgcng9IjE2IiBmaWxsPSJub25lIiBzdHJva2U9IiM5YWFhZDAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWRhc2hhcnJheT0iOCA2Ii8+Cjx0ZXh0IHg9IjI0MCIgeT0iMTE4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iU2Vnb2UgVUksIEFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjMwIiBmaWxsPSIjNGE1YTgwIj5DZXJ0aWZpY2F0aW9uIChleGVtcGxlKTwvdGV4dD4KPHRleHQgeD0iMjQwIiB5PSIxOTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJTZWdvZSBVSSwgQXJpYWwsIHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iNjQiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMyZjNmNjYiPjQ4MDwvdGV4dD4KPHRleHQgeD0iMjQwIiB5PSIyMzgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJTZWdvZSBVSSwgQXJpYWwsIHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IiM2YjdhYTAiPlZpc3VlbCBmYWN0aWNlIMOgIHJlbXBsYWNlcjwvdGV4dD4KPC9zdmc+",
+              "alt": "Placeholder certificate image"
+            }
+          ]
+        }
+      },
+      {
+        "id": "blk-interests",
+        "type": "panel",
+        "title": "Interests",
+        "animation": "inherit",
+        "components": [
+          {
+            "id": "cmp-interests-list",
+            "type": "bullets",
+            "items": [
+              {
+                "id": "int-sports",
+                "lead": "Sports:",
+                "text": "Running, climbing"
+              },
+              {
+                "id": "int-dev",
+                "lead": "Computing:",
+                "text": "small games, automation"
+              },
+              {
+                "id": "int-benevole",
+                "lead": "",
+                "text": "Volunteer with a local community association"
+              }
+            ]
+          }
+        ],
+        "detail": {
+          "id": "detail-interests",
+          "enabled": true,
+          "kicker": "Outside of studies",
+          "title": "Interests",
+          "subtitle": "Sports, computing projects and volunteering.",
+          "components": [
+            {
+              "id": "cmp-interest-cards",
+              "type": "cards",
+              "items": [
+                {
+                  "id": "card-sports",
+                  "icon": "ball",
+                  "title": "Sports",
+                  "text": "Two regular activities since secondary school.",
+                  "wide": false,
+                  "timeline": [
+                    {
+                      "id": "sp-run",
+                      "period": "Since 2020",
+                      "label": "Running"
+                    },
+                    {
+                      "id": "sp-climb",
+                      "period": "Since 2023",
+                      "label": "Climbing"
+                    }
+                  ],
+                  "pills": [],
+                  "entries": []
+                },
+                {
+                  "id": "card-dev",
+                  "icon": "code",
+                  "title": "Computing projects",
+                  "text": "Small games and scripts that automate everyday tasks.",
+                  "wide": false,
+                  "timeline": [],
+                  "pills": [
+                    {
+                      "id": "pill-games",
+                      "text": "Games"
+                    },
+                    {
+                      "id": "pill-scripts",
+                      "text": "Scripts"
+                    }
+                  ],
+                  "entries": []
+                },
+                {
+                  "id": "card-volunteer",
+                  "icon": "user-plus",
+                  "title": "Volunteering",
+                  "text": "Volunteer for a **local community association** at its yearly events.",
+                  "wide": true,
+                  "timeline": [],
+                  "pills": [],
+                  "entries": [
+                    {
+                      "id": "vol-fete",
+                      "title": "Neighbourhood festival",
+                      "badge": "Since 2023 · ongoing",
+                      "text": "Setting up, running the refreshment stand and clearing up on the day.",
+                      "pills": [
+                        {
+                          "id": "fete-2023",
+                          "text": "2023"
+                        },
+                        {
+                          "id": "fete-2024",
+                          "text": "2024"
+                        },
+                        {
+                          "id": "fete-2025",
+                          "text": "2025"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "vol-course",
+                      "title": "Charity run",
+                      "badge": "2022 – 2024",
+                      "text": "Refreshment point for the runners over three editions.",
+                      "pills": [
+                        {
+                          "id": "course-2022",
+                          "text": "May 2022"
+                        },
+                        {
+                          "id": "course-2023",
+                          "text": "May 2023"
+                        },
+                        {
+                          "id": "course-2024",
+                          "text": "May 2024"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

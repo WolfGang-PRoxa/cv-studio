@@ -15,6 +15,7 @@ import * as log from './logger.js';
 import { issueUrl } from '../shared/report.js';
 import { describeDisplays, initialWindowState, MIN_HEIGHT, MIN_WIDTH } from './window-bounds.js';
 import { checkForUpdates, getUpdateStatus, initUpdater, installUpdateNow } from './updater.js';
+import { getLanguage, isLanguage, setLanguage, t } from '../shared/i18n.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -29,28 +30,29 @@ app.setAppUserModelId('fr.wolfgangproxa.cvstudio');
 function reportUnexpected(scope, failure) {
   log.error(scope, failure);
   mainWindow?.webContents.send('app:unexpected-error', {
-    message: log.clean(String(failure?.message || failure || 'erreur inconnue')).split('\n')[0],
+    message: log.clean(String(failure?.message || failure || t('error.unknown'))).split('\n')[0],
     detail: log.clean(String(failure?.stack || failure || '')),
   });
 }
-process.on('uncaughtException', (failure) => reportUnexpected('principal', failure));
-process.on('unhandledRejection', (reason) => reportUnexpected('principal', reason));
+process.on('uncaughtException', (failure) => reportUnexpected('main', failure));
+process.on('unhandledRejection', (reason) => reportUnexpected('main', reason));
 app.on('child-process-gone', (_event, details) => {
-  if (details.reason !== 'clean-exit') log.warn('processus', `${details.type} arrêté : ${details.reason}`);
+  if (details.reason !== 'clean-exit')
+    log.warn('process', t('log.processGone', { type: details.type, reason: details.reason }));
 });
 app.on('render-process-gone', (_event, contents, details) => {
   if (details.reason === 'clean-exit') return;
-  log.error('fenêtre', `La fenêtre s'est arrêtée : ${details.reason} (code ${details.exitCode})`);
+  log.error('window', t('log.windowGone', { reason: details.reason, code: details.exitCode }));
   if (!mainWindow || contents !== mainWindow.webContents) return;
   const choice = dialog.showMessageBoxSync(mainWindow, {
     type: 'error',
-    buttons: ['Recharger', 'Ouvrir le journal', 'Fermer'],
+    buttons: [t('main.crash.reload'), t('error.openLog'), t('common.close')],
     defaultId: 0,
     cancelId: 2,
     noLink: true,
     title: 'CV Studio',
-    message: 'La fenêtre de CV Studio s’est arrêtée de façon inattendue.',
-    detail: 'Le problème a été noté dans le journal. Les modifications déjà enregistrées ne sont pas perdues.',
+    message: t('main.crash.message'),
+    detail: t('main.crash.detail'),
   });
   if (choice === 0) mainWindow.reload();
   else if (choice === 1) shell.openPath(log.getLogFile());
@@ -60,9 +62,27 @@ app.on('render-process-gone', (_event, contents, details) => {
 /** @type {BrowserWindow | null} */
 let mainWindow = null;
 
+/** Langues préférées du système, pour la langue proposée à une nouvelle installation. */
+function systemLanguageTags() {
+  const tags = [];
+  try {
+    tags.push(...app.getPreferredSystemLanguages());
+  } catch {
+    // Indisponible avant le démarrage complet sur certains systèmes : les autres sources suffisent.
+  }
+  tags.push(process.env.LC_ALL, process.env.LC_MESSAGES, process.env.LANG);
+  try {
+    tags.push(Intl.DateTimeFormat().resolvedOptions().locale);
+  } catch {
+    // Pas de langue Intl.
+  }
+  return tags;
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  storage.initLanguage(systemLanguageTags());
   log.initLogger();
   app.on('second-instance', () => {
     if (!mainWindow) return;
@@ -122,8 +142,10 @@ async function createWindow(settings) {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
+  // Seule la page de l'application peut se recharger (avec ?view=…, après un changement de langue).
+  const pageOf = (value) => String(value).replace(/[?#].*$/, '');
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (url !== mainWindow.webContents.getURL()) {
+    if (pageOf(url) !== pageOf(mainWindow.webContents.getURL())) {
       event.preventDefault();
       if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     }
@@ -134,12 +156,12 @@ async function createWindow(settings) {
   mainWindow.webContents.on('will-prevent-unload', (event) => {
     const choice = dialog.showMessageBoxSync(mainWindow, {
       type: 'warning',
-      buttons: ['Quitter sans enregistrer', 'Annuler'],
+      buttons: [t('app.leave.confirm'), t('common.cancel')],
       defaultId: 1,
       cancelId: 1,
-      title: 'Modifications non enregistrées',
-      message: 'Le CV de référence contient des modifications non enregistrées.',
-      detail: 'Elles seront perdues si l’application est fermée maintenant.',
+      title: t('app.unsavedChanges'),
+      message: t('main.unsaved.message'),
+      detail: t('main.unsaved.detail'),
     });
     if (choice === 0) event.preventDefault();
   });
@@ -168,11 +190,13 @@ async function captureAndQuit(target) {
     } else if (step.startsWith('frame:')) {
       // Exécution dans le cadre d'aperçu du CV (iframe isolée).
       const frame = mainWindow.webContents.mainFrame.frames[0];
-      await frame?.executeJavaScript(step.slice(6)).catch((error) => log.warn('capture', 'Étape en échec :', error));
+      await frame
+        ?.executeJavaScript(step.slice(6))
+        .catch((error) => log.warn('capture', t('log.captureStepFailed'), error));
     } else {
       await mainWindow.webContents
         .executeJavaScript(step)
-        .catch((error) => log.warn('capture', 'Étape en échec :', error));
+        .catch((error) => log.warn('capture', t('log.captureStepFailed'), error));
     }
   }
   await new Promise((resolve) => setTimeout(resolve, 900));
@@ -188,7 +212,7 @@ function registerIpc() {
       try {
         return await fn(...args);
       } catch (failure) {
-        log.error(`commande ${channel}`, failure);
+        log.error(`command ${channel}`, failure);
         throw failure;
       }
     });
@@ -200,6 +224,10 @@ function registerIpc() {
     dataDir: storage.getDataDir(),
   }));
   handle('template:get', () => storage.readTemplate());
+  // Langue lue par le préchargement avant le premier affichage (appel synchrone).
+  ipcMain.on('app:language', (event) => {
+    event.returnValue = getLanguage();
+  });
 
   handle('base:get', () => storage.readBase());
   // Chaque enregistrement est signalé à la synchronisation (envoi différé de quelques secondes).
@@ -243,11 +271,11 @@ function registerIpc() {
     const url = issueUrl(repo, {
       title: String(title || '').slice(0, 200),
       description: log.clean(String(description || '').slice(0, 3000)),
-      version: `${app.getVersion()}${app.isPackaged ? '' : ' (développement)'}`,
+      version: `${app.getVersion()}${app.isPackaged ? '' : ' (development)'}`,
       system: `${os.version()} (${os.release()}, ${process.arch})`,
       logLines: includeLog ? log.tail(50) : [],
     });
-    log.info('signalement', 'Page « New issue » ouverte sur GitHub');
+    log.info('report', t('log.reportOpened'));
     return shell.openExternal(url);
   });
 
@@ -265,7 +293,17 @@ function registerIpc() {
     const { token, ...githubRest } = partial?.github || {};
     const { sync: _ignored, ...withoutSync } = partial || {};
     const safe = partial?.github ? { ...withoutSync, github: githubRest } : withoutSync;
-    return publicSettings(await storage.writeSettings(safe));
+    let firstChoice = false;
+    if ('language' in safe) {
+      if (!isLanguage(safe.language)) delete safe.language;
+      else {
+        firstChoice = !isLanguage((await storage.readSettings()).language);
+        setLanguage(safe.language);
+      }
+    }
+    const saved = publicSettings(await storage.writeSettings(safe));
+    if (firstChoice) await storage.matchSampleToLanguage(safe.language);
+    return saved;
   });
   handle('window:displays', () => describeDisplays());
   handle('window:bounds', () => (mainWindow ? mainWindow.getNormalBounds() : null));

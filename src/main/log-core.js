@@ -79,7 +79,7 @@ export function redact(text, { home } = {}) {
 /** Une ligne du journal : date, niveau, version, partie de l'application, message. */
 export function formatLine({ date = new Date(), level = 'INFO', version = '?', scope = '', message = '' }) {
   let text = String(message);
-  if (text.length > MAX_MESSAGE) text = `${text.slice(0, MAX_MESSAGE)}… (tronqué)`;
+  if (text.length > MAX_MESSAGE) text = `${text.slice(0, MAX_MESSAGE)}… (truncated)`;
   // Suite d'une erreur sur plusieurs lignes : décalée, pour que chaque entrée commence par sa date.
   text = text.replace(/\r?\n/g, '\n    ');
   const where = scope ? ` [${scope}]` : '';

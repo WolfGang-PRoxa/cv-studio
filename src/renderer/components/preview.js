@@ -3,12 +3,13 @@
 
 import { h, uiIcon } from '../lib/dom.js';
 import { renderHtml } from '../lib/state.js';
+import { t } from '../../shared/i18n.js';
 
 const DEVICES = [
-  { value: 'wide', label: 'Grand écran', width: 1700 },
-  { value: 'laptop', label: 'Portable', width: 1280 },
-  { value: 'tablet', label: 'Tablette', width: 820 },
-  { value: 'mobile', label: 'Mobile', width: 400 },
+  { value: 'wide', label: t('preview.device.wide'), width: 1700 },
+  { value: 'laptop', label: t('preview.device.laptop'), width: 1280 },
+  { value: 'tablet', label: t('preview.device.tablet'), width: 820 },
+  { value: 'mobile', label: t('preview.device.mobile'), width: 400 },
 ];
 
 let preferredDevice = 'wide';
@@ -31,7 +32,7 @@ export function createPreview({ selectable = false, onSelect } = {}) {
 
   const iframe = h('iframe', {
     class: 'preview-frame',
-    title: 'Aperçu du CV',
+    title: t('preview.frameTitle'),
     sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals',
   });
   const stage = h('div', { class: 'preview-stage' }, iframe);
@@ -41,7 +42,7 @@ export function createPreview({ selectable = false, onSelect } = {}) {
     'select',
     {
       class: 'input input--small',
-      title: 'Largeur d’écran simulée',
+      title: t('preview.deviceTitle'),
       onChange: (event) => {
         device = preferredDevice = event.target.value;
         layout();
@@ -53,7 +54,7 @@ export function createPreview({ selectable = false, onSelect } = {}) {
   const themeButton = h('button', {
     type: 'button',
     class: 'btn btn--ghost btn--small',
-    title: 'Basculer jour / nuit dans l’aperçu',
+    title: t('preview.themeTitle'),
     onClick: () => {
       theme = preferredTheme = theme === 'dark' ? 'light' : 'dark';
       syncThemeButton();
@@ -63,7 +64,7 @@ export function createPreview({ selectable = false, onSelect } = {}) {
   const syncThemeButton = () =>
     themeButton.replaceChildren(
       uiIcon(theme === 'dark' ? 'sun' : 'moon', 15),
-      h('span', {}, theme === 'dark' ? 'Jour' : 'Nuit'),
+      h('span', {}, theme === 'dark' ? t('preview.day') : t('preview.night')),
     );
   syncThemeButton();
 
@@ -72,14 +73,14 @@ export function createPreview({ selectable = false, onSelect } = {}) {
     {
       type: 'button',
       class: 'btn btn--ghost btn--small',
-      title: 'Rejouer les animations d’ouverture',
+      title: t('preview.replayTitle'),
       onClick: () => {
         lastScroll = 0;
         renderNow({ instant: false });
       },
     },
     uiIcon('play', 14),
-    h('span', {}, 'Animations'),
+    h('span', {}, t('preview.replay')),
   );
 
   const selectButton = selectable
@@ -89,11 +90,11 @@ export function createPreview({ selectable = false, onSelect } = {}) {
           type: 'button',
           class: 'btn btn--ghost btn--small',
           'aria-pressed': 'false',
-          title: 'Cliquer sur un élément de l’aperçu pour le modifier',
+          title: t('preview.selectTitle'),
           onClick: () => setSelectMode(!selectMode),
         },
         uiIcon('pointer', 14),
-        h('span', {}, 'Sélectionner'),
+        h('span', {}, t('preview.select')),
       )
     : null;
 

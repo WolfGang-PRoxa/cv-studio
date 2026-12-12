@@ -10,9 +10,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { canRemove, classify, launchesApp, plannedAction, SHORTCUT_FILE } from './shortcut-rules.js';
+import { t } from '../shared/i18n.js';
 
 const APP_ID = 'fr.wolfgangproxa.cvstudio';
-const DESCRIPTION = 'Éditer le CV de référence et générer des CV';
+// Description du raccourci (info-bulle de Windows), dans la langue de l'application au moment de sa création.
+const description = () => t('shortcut.description');
 
 // Version de développement uniquement : raccourcis simulés (fichiers JSON) dans ce dossier,
 // pour tester l'interface hors de Windows.
@@ -21,13 +23,17 @@ const SANDBOX = !app.isPackaged && process.env.CV_STUDIO_SHORTCUT_SANDBOX;
 const LOCATIONS = [
   {
     id: 'desktop',
-    label: 'Bureau',
+    get label() {
+      return t('shortcut.place.desktop');
+    },
     dir: () => (SANDBOX ? path.join(SANDBOX, 'Desktop') : app.getPath('desktop')),
     depth: 0,
   },
   {
     id: 'startMenu',
-    label: 'Menu Démarrer',
+    get label() {
+      return t('shortcut.place.startMenu');
+    },
     dir: () =>
       SANDBOX
         ? path.join(SANDBOX, 'Programs')
@@ -72,7 +78,7 @@ function shortcutOptions() {
     target,
     args,
     cwd: path.dirname(target),
-    description: DESCRIPTION,
+    description: description(),
     icon: target,
     iconIndex: 0,
     appUserModelId: APP_ID,
@@ -146,12 +152,12 @@ async function inspect(location) {
 
 function findLocation(id) {
   const location = LOCATIONS.find((item) => item.id === id);
-  if (!location) throw new Error('Emplacement de raccourci inconnu.');
+  if (!location) throw new Error(t('shortcut.error.unknownPlace'));
   return location;
 }
 
 function ensureSupported() {
-  if (!isSupported()) throw new Error('Les raccourcis ne sont disponibles que sous Windows.');
+  if (!isSupported()) throw new Error(t('shortcut.windowsOnly'));
 }
 
 /* -- API utilisée par main.js --------------------------------------- */
@@ -182,10 +188,10 @@ export async function create(id, { confirmReplace = false } = {}) {
   await fs.mkdir(before.dir, { recursive: true });
   const operation = before.action === 'create' ? 'create' : 'replace';
   const written = await linkIo.write(file, shortcutOptions(), operation);
-  if (!written) throw new Error(`Windows n’a pas pu écrire le raccourci dans ${before.dir}.`);
+  if (!written) throw new Error(t('shortcut.error.write', { dir: before.dir }));
 
   const after = await inspect(location);
-  if (after.status !== 'ok') throw new Error('Le raccourci a été écrit, mais il n’ouvre pas l’application.');
+  if (after.status !== 'ok') throw new Error(t('shortcut.error.check'));
   const outcome = { create: 'created', repair: 'repaired', replace: 'replaced' }[before.action];
   return { outcome, before, location: after };
 }

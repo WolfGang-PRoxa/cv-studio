@@ -5,6 +5,7 @@ import {
   button,
   uiIcon,
   confirmDialog,
+  openDialog,
   toast,
   appContext,
   errorMessage,
@@ -12,16 +13,17 @@ import {
   unexpectedErrorToast,
 } from './lib/dom.js';
 import { reportProblemDialog } from './components/report-dialog.js';
-import { state, loadAll, on, api } from './lib/state.js';
+import { state, loadAll, on, api, setAppLanguage } from './lib/state.js';
 import * as library from './views/library.js';
 import * as generator from './views/generator.js';
 import * as editor from './views/editor.js';
 import * as settingsView from './views/settings.js';
+import { getLanguage, LANGUAGE_NAMES, LANGUAGES, t } from '../shared/i18n.js';
 
 const VIEWS = {
-  library: { module: library, label: 'Mes CV', icon: 'files' },
-  editor: { module: editor, label: 'CV de référence', icon: 'edit' },
-  settings: { module: settingsView, label: 'Paramètres', icon: 'settings' },
+  library: { module: library, label: t('nav.library'), icon: 'files' },
+  editor: { module: editor, label: t('nav.editor'), icon: 'edit' },
+  settings: { module: settingsView, label: t('nav.settings'), icon: 'settings' },
   generator: { module: generator, parent: 'library' },
 };
 
@@ -35,15 +37,15 @@ const updateBanner = document.getElementById('update-banner');
 // Une même erreur répétée en boucle n'affiche qu'un message toutes les 5 secondes.
 let lastUnexpected = { text: '', at: 0 };
 function unexpected(kind, failure) {
-  const detail = failure?.stack || `${failure?.message || failure || 'erreur inconnue'}`;
+  const detail = failure?.stack || `${failure?.message || failure || t('error.unknown')}`;
   logEntry('error', kind, detail);
   const now = Date.now();
   if (detail === lastUnexpected.text && now - lastUnexpected.at < 5000) return;
   lastUnexpected = { text: detail, at: now };
   unexpectedErrorToast(detail);
 }
-window.addEventListener('error', (event) => unexpected('erreur', event.error || event.message));
-window.addEventListener('unhandledrejection', (event) => unexpected('promesse', event.reason));
+window.addEventListener('error', (event) => unexpected('error', event.error || event.message));
+window.addEventListener('unhandledrejection', (event) => unexpected('promise', event.reason));
 // Erreur non prévue du processus principal : déjà notée dans le journal par celui-ci.
 window.studio?.onUnexpectedError?.((failure) => unexpectedErrorToast(failure?.detail || failure?.message));
 
@@ -66,9 +68,9 @@ window.addEventListener('beforeunload', (event) => {
 async function navigate(name, params = {}) {
   if (current.name && state.dirtyGuards.has(current.name) && current.name !== name) {
     const ok = await confirmDialog({
-      title: 'Quitter sans enregistrer ?',
-      message: 'Les modifications en cours seront perdues.',
-      confirmLabel: 'Quitter sans enregistrer',
+      title: t('app.leave.title'),
+      message: t('app.leave.message'),
+      confirmLabel: t('app.leave.confirm'),
       danger: true,
     });
     if (!ok) return;
@@ -100,7 +102,7 @@ function renderNav() {
           { type: 'button', class: 'nav-item', dataset: { view: name }, onClick: () => navigate(name) },
           uiIcon(view.icon, 18),
           h('span', {}, view.label),
-          h('span', { class: 'nav-dot', title: 'Modifications non enregistrées' }),
+          h('span', { class: 'nav-dot', title: t('app.unsavedChanges') }),
         ),
       ),
   );
@@ -119,7 +121,7 @@ function renderUpdateBanner(status) {
         ? h(
             'button',
             { type: 'button', class: 'btn btn--primary btn--small', onClick: () => api.installUpdate() },
-            'Redémarrer et installer',
+            t('update.restartAndInstall'),
           )
         : null,
     ].filter(Boolean),
@@ -133,21 +135,56 @@ function applyAppTheme() {
   else delete document.documentElement.dataset.appTheme;
 }
 
+/* -- Langue ------------------------------------------------------------ */
+// Nouvelle installation : choix de la langue au premier lancement, préselectionnée d'après Windows
+// (langue actuelle). Tant qu'aucun choix n'est enregistré, la fenêtre revient au lancement suivant.
+async function chooseLanguage() {
+  const choice = await openDialog((close) =>
+    h(
+      'div',
+      { class: 'dialog-body language-setup' },
+      h('h2', {}, `${LANGUAGE_NAMES.en} · ${LANGUAGE_NAMES.fr}`),
+      h('p', {}, t('language.setup.message', {}, 'en'), h('br'), t('language.setup.message', {}, 'fr')),
+      h(
+        'div',
+        { class: 'choice-list' },
+        LANGUAGES.map((lang) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              class: `choice${lang === getLanguage() ? ' is-suggested' : ''}`,
+              autofocus: lang === getLanguage(),
+              lang,
+              onClick: () => close(lang),
+            },
+            h('strong', {}, LANGUAGE_NAMES[lang]),
+            h('span', {}, t('language.setup.hint', {}, lang)),
+          ),
+        ),
+      ),
+    ),
+  );
+  await setAppLanguage(choice || getLanguage(), current.name && VIEWS[current.name]?.label ? current.name : 'library');
+}
+
 async function start() {
+  document.documentElement.lang = getLanguage();
+  nav.setAttribute('aria-label', t('nav.label'));
   try {
     await loadAll();
   } catch (error) {
-    logEntry('error', 'chargement', error?.stack || error);
+    logEntry('error', 'loading', error?.stack || error);
     viewHost.replaceChildren(
       h(
         'div',
         { class: 'empty empty--large' },
-        h('p', {}, `Chargement impossible : ${errorMessage(error)}`),
+        h('p', {}, t('app.loadFailed', { error: errorMessage(error) })),
         h(
           'p',
           { class: 'row row--wrap' },
-          button('Ouvrir le journal', { icon: 'doc', size: 'small', onClick: () => api.openLog() }),
-          button('Signaler un problème', { icon: 'help', size: 'small', onClick: () => reportProblemDialog() }),
+          button(t('error.openLog'), { icon: 'doc', size: 'small', onClick: () => api.openLog() }),
+          button(t('report.button'), { icon: 'help', size: 'small', onClick: () => reportProblemDialog() }),
         ),
       ),
     );
@@ -161,14 +198,12 @@ async function start() {
   renderUpdateBanner(state.update);
   on('update', (status) => {
     renderUpdateBanner(status);
-    if (status.state === 'downloaded') toast(`Mise à jour ${status.version} téléchargée`);
+    if (status.state === 'downloaded') toast(t('update.downloadedToast', { version: status.version }));
   });
   const initial = new URLSearchParams(location.search).get('view');
   navigate(VIEWS[initial] ? initial : 'library');
-  if (state.sync.notice === 'gist-retired')
-    toast('La synchronisation par Gist n’existe plus : connectez ce poste à votre compte dans les paramètres.', {
-      duration: 9000,
-    });
+  if (state.sync.notice === 'gist-retired') toast(t('app.gistRetired'), { duration: 9000 });
+  if (!LANGUAGES.includes(state.settings.language)) await chooseLanguage();
   window.cvStudio = { navigate }; // utilisé par les captures d'écran automatiques
 }
 

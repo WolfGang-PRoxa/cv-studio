@@ -1,3 +1,4 @@
+import { formatDate as formatLocalDate, t } from '../../shared/i18n.js';
 // Petits utilitaires d'interface : création d'éléments, icônes, notifications, dialogues.
 
 /**
@@ -74,6 +75,7 @@ const UI_ICONS = {
   check: '<path d="M20 6 9 17l-5-5"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.3-2.4 3.8M12 17h.01"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
   upload: '<path d="M12 21V9m0 0 4 4m-4-4-4 4"/><path d="M5 8V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/>',
@@ -132,12 +134,12 @@ export function logEntry(level, scope, message) {
 export function errorDetails(message, error) {
   const date = new Date();
   const lines = [
-    `CV Studio ${appContext.version ? `v${appContext.version}` : ''} — ${date.toLocaleString('fr-FR')}`.trim(),
-    `Message : ${message}`,
+    `CV Studio ${appContext.version ? `v${appContext.version}` : ''} — ${formatLocalDate(date)}`.trim(),
+    t('error.details.message', { message }),
   ];
   if (error) {
     const technical = typeof error === 'string' ? error : error.stack || errorMessage(error);
-    lines.push('', 'Détail technique :', technical);
+    lines.push('', t('error.details.technical'), technical);
   }
   return lines.join('\n');
 }
@@ -168,13 +170,13 @@ export function toast(message, { type = 'info', duration = 3200, error = null, l
   };
   const actionButton = (label, icon, onClick) =>
     h('button', { type: 'button', class: 'toast-action', onClick }, uiIcon(icon, 14), h('span', {}, label));
-  const copy = actionButton('Copier les détails', 'copy', async (event) => {
+  const copy = actionButton(t('error.copyDetails'), 'copy', async (event) => {
     const label = event.currentTarget.querySelector('span');
     try {
       await window.studio.copyText(errorDetails(message, error));
-      label.textContent = 'Détails copiés';
+      label.textContent = t('error.detailsCopied');
     } catch {
-      label.textContent = 'Copie impossible';
+      label.textContent = t('error.copyFailed');
     }
   });
   const item = h(
@@ -190,12 +192,16 @@ export function toast(message, { type = 'info', duration = 3200, error = null, l
             'div',
             { class: 'toast-actions' },
             copy,
-            actionButton('Ouvrir le journal', 'doc', () => window.studio.openLog()),
+            actionButton(t('error.openLog'), 'doc', () => window.studio.openLog()),
           )
         : null,
     ),
     withActions
-      ? h('button', { type: 'button', class: 'toast-close', 'aria-label': 'Fermer', onClick: dismiss }, uiIcon('x', 14))
+      ? h(
+          'button',
+          { type: 'button', class: 'toast-close', 'aria-label': t('common.close'), onClick: dismiss },
+          uiIcon('x', 14),
+        )
       : null,
   );
   if (withActions) {
@@ -209,9 +215,9 @@ export function toast(message, { type = 'info', duration = 3200, error = null, l
 
 /** Erreur non prévue (fenêtre ou processus principal) : déjà notée dans le journal par l'appelant. */
 export function unexpectedErrorToast(detail) {
-  toast('Un problème inattendu est survenu. Il a été noté dans le journal.', {
+  toast(t('error.unexpected'), {
     type: 'error',
-    error: detail || 'erreur inconnue',
+    error: detail || t('error.unknown'),
     logged: true,
   });
 }
@@ -242,7 +248,13 @@ export function openDialog(build) {
   });
 }
 
-export function confirmDialog({ title, message, confirmLabel = 'Confirmer', cancelLabel = 'Annuler', danger = false }) {
+export function confirmDialog({
+  title,
+  message,
+  confirmLabel = t('common.confirm'),
+  cancelLabel = t('common.cancel'),
+  danger = false,
+}) {
   return openDialog((close) =>
     h(
       'form',
@@ -266,7 +278,7 @@ export function confirmDialog({ title, message, confirmLabel = 'Confirmer', canc
   ).then(Boolean);
 }
 
-export function promptDialog({ title, label, value = '', confirmLabel = 'Valider', multiline = false }) {
+export function promptDialog({ title, label, value = '', confirmLabel = t('common.ok'), multiline = false }) {
   return openDialog((close) => {
     const input = multiline
       ? h('textarea', { class: 'input', rows: 3, value, autofocus: true })
@@ -286,7 +298,7 @@ export function promptDialog({ title, label, value = '', confirmLabel = 'Valider
       h(
         'div',
         { class: 'dialog-actions' },
-        button('Annuler', { onClick: () => close(null) }),
+        button(t('common.cancel'), { onClick: () => close(null) }),
         h('button', { type: 'submit', class: 'btn btn--primary' }, confirmLabel),
       ),
     );
@@ -338,7 +350,7 @@ export function debounce(fn, delay) {
 
 /** Message d'une erreur renvoyée par le processus principal, sans le préfixe d'Electron. */
 export function errorMessage(error) {
-  return String(error?.message || error || 'erreur inconnue').replace(
+  return String(error?.message || error || t('error.unknown')).replace(
     /^Error invoking remote method '[^']+':\s*(Error:\s*)?/,
     '',
   );
@@ -347,11 +359,10 @@ export function errorMessage(error) {
 export function formatDate(iso) {
   if (!iso) return '';
   const date = new Date(iso);
-  return (
-    date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) +
-    ' à ' +
-    date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-  );
+  return t('date.at', {
+    date: formatLocalDate(date, { day: 'numeric', month: 'long', year: 'numeric' }),
+    time: formatLocalDate(date, { hour: '2-digit', minute: '2-digit' }),
+  });
 }
 
 export function readFileAsDataUrl(file) {

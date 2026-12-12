@@ -27,6 +27,7 @@ import * as log from './logger.js';
 import { networkMessage } from './github.js';
 import { createClient, DEFAULT_SERVICE, PROVIDERS, ServiceError, sha256, signIn } from './sync-service.js';
 import { planSync } from '../shared/sync-merge.js';
+import { formatDate, t } from '../shared/i18n.js';
 
 const PUSH_DELAY = 3000;
 const FOCUS_INTERVAL = 30 * 1000;
@@ -94,7 +95,7 @@ export async function init(windowGetter) {
         mode: 'folder',
         folder: sync.folder,
         state: 'error',
-        error: `dossier introuvable : ${sync.folder}. Les données de ce poste sont utilisées en attendant.`,
+        error: t('syncMain.folderMissing', { folder: sync.folder }),
       });
     }
   } else if (sync.mode === 'cloud' && sync.token) {
@@ -134,7 +135,7 @@ async function reveal(stored) {
   if (stored?.startsWith('enc:'))
     return Buffer.from((await safeStorage.decryptStringAsync(Buffer.from(stored.slice(4), 'base64'))).result, 'base64');
   if (stored?.startsWith('raw:')) return Buffer.from(stored.slice(4), 'base64');
-  throw new Error('clé de synchronisation absente : réactiver la synchronisation.');
+  throw new Error(t('syncMain.keyMissing'));
 }
 
 /* -- Mode « dossier synchronisé » ------------------------------------ */
@@ -165,8 +166,8 @@ function stopWatcher() {
  */
 export async function chooseFolder() {
   const result = await showDialog('showOpenDialog', {
-    title: 'Dossier de données synchronisé',
-    buttonLabel: 'Utiliser ce dossier',
+    title: t('syncMain.chooseFolder.title'),
+    buttonLabel: t('syncMain.chooseFolder.button'),
     properties: ['openDirectory', 'createDirectory'],
   });
   if (result.canceled || !result.filePaths[0]) return { canceled: true, status };
@@ -176,13 +177,12 @@ export async function chooseFolder() {
   if (existing && path.resolve(folder) !== path.resolve(current)) {
     const choice = await showDialog('showMessageBox', {
       type: 'question',
-      buttons: ['Utiliser les données du dossier', 'Annuler'],
+      buttons: [t('syncMain.existing.use'), t('common.cancel')],
       defaultId: 0,
       cancelId: 1,
-      title: 'Données déjà présentes',
-      message: 'Ce dossier contient déjà des données CV Studio, sans doute venues d’un autre poste.',
-      detail:
-        'L’application les utilisera. Les données actuelles de ce poste restent dans le dossier de l’application et réapparaissent si la synchronisation est désactivée.',
+      title: t('syncMain.existing.title'),
+      message: t('syncMain.existing.message'),
+      detail: t('syncMain.existing.detail'),
     });
     if (choice.response !== 0) return { canceled: true, status };
   } else if (!existing) {
@@ -226,7 +226,7 @@ export async function cloudProviders() {
  * déjà présentes sur le service (envoyées par un autre poste) sont fusionnées avec celles du poste.
  */
 export async function enableCloud(provider, { choose = false } = {}) {
-  if (!PROVIDERS[provider]) throw new Error('fournisseur de connexion inconnu.');
+  if (!PROVIDERS[provider]) throw new Error(t('syncService.unknownProvider'));
   pendingSignIn?.abort();
   const controller = new AbortController();
   pendingSignIn = controller;
@@ -278,7 +278,7 @@ export async function enableCloud(provider, { choose = false } = {}) {
 /** Client du service avec la clé de ce poste (erreur si le poste n'est pas connecté). */
 async function connectedClient() {
   const { sync } = await storage.readSettings();
-  if (sync.mode !== 'cloud' || !sync.token) throw new Error('ce poste n’est pas connecté au service.');
+  if (sync.mode !== 'cloud' || !sync.token) throw new Error(t('syncMain.notConnected'));
   return serviceClient((await reveal(sync.token)).toString('utf8'));
 }
 
@@ -292,7 +292,7 @@ export async function cloudAccount() {
  * ensuite de se connecter au même compte. Renvoie le compte à jour.
  */
 export async function linkProvider(provider) {
-  if (!PROVIDERS[provider]) throw new Error('fournisseur de connexion inconnu.');
+  if (!PROVIDERS[provider]) throw new Error(t('syncService.unknownProvider'));
   const client = await connectedClient();
   const { sync } = await storage.readSettings();
   pendingSignIn?.abort();
@@ -434,7 +434,7 @@ async function runSync() {
     if (changedLocally) dataChanged();
   } catch (error) {
     const message = error instanceof ServiceError ? error.message : networkMessage(error);
-    log.warn('synchro', message, error instanceof ServiceError ? `(code ${error.code || '?'})` : error);
+    log.warn('sync', message, error instanceof ServiceError ? `(code ${error.code || '?'})` : error);
     setStatus({ state: 'error', error: message, errorCode: error?.code || null });
   }
 }
@@ -487,9 +487,7 @@ async function cloudSync(sync) {
     changedLocally ||= changed;
     if (!retry) return changedLocally;
   }
-  throw new Error(
-    'les données changent en même temps sur un autre poste : nouvel essai à la prochaine synchronisation.',
-  );
+  throw new Error(t('syncMain.busy'));
 }
 
 async function cloudPass(client, sync) {
@@ -535,28 +533,33 @@ function conflictCopy(cv) {
   return {
     ...cv,
     id: `${String(cv.id).replace(/[^\w-]/g, '')}-${suffix}`,
-    name: `${cv.name || 'CV'} (copie de ${os.hostname()})`,
+    name: t('syncMain.conflictCopy', { name: cv.name || 'CV', computer: os.hostname() }),
     releases: [],
   };
 }
 
 async function keepLocalBase(localBase, remoteBase) {
-  const when = (value) => (value?.savedAt ? new Date(value.savedAt).toLocaleString('fr-FR') : 'date inconnue');
+  const when = (value) => (value?.savedAt ? formatDate(value.savedAt) : t('syncMain.unknownDate'));
   const choice = await showDialog('showMessageBox', {
     type: 'question',
-    buttons: ['Garder la version de ce poste', 'Garder la version de l’autre poste'],
+    buttons: [t('syncMain.baseConflict.keepLocal'), t('syncMain.baseConflict.keepRemote')],
     defaultId: 0,
     cancelId: 0,
     noLink: true,
-    title: 'CV de référence modifié sur deux postes',
-    message: 'Le CV de référence a été modifié sur ce poste et sur un autre depuis la dernière synchronisation.',
-    detail: `Ce poste : version ${localBase?.revision || '?'}, enregistrée le ${when(localBase)}.\nAutre poste : version ${remoteBase?.revision || '?'}, enregistrée le ${when(remoteBase)}.\n\nLa version écartée est enregistrée dans le dossier de l’application (base-ecartee-….json).`,
+    title: t('syncMain.baseConflict.title'),
+    message: t('syncMain.baseConflict.message'),
+    detail: t('syncMain.baseConflict.detail', {
+      localVersion: localBase?.revision || '?',
+      localDate: when(localBase),
+      remoteVersion: remoteBase?.revision || '?',
+      remoteDate: when(remoteBase),
+    }),
   });
   const keepLocal = choice.response === 0;
   const discarded = keepLocal ? remoteBase : localBase;
   const file = path.join(
     storage.getAppDataDir(),
-    `base-ecartee-${new Date().toISOString().replace(/[:.]/g, '-')}.json`,
+    `discarded-base-${new Date().toISOString().replace(/[:.]/g, '-')}.json`,
   );
   await fs.promises.writeFile(file, JSON.stringify(discarded, null, 2), 'utf8');
   return keepLocal;

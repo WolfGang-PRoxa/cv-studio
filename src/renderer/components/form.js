@@ -7,6 +7,7 @@ import { h, uiIcon, readFileAsDataUrl, toast } from '../lib/dom.js';
 import { COMPONENT_TYPES, componentChoices } from '../../shared/cv/schema.js';
 import { iconChoices, iconSvg } from '../../shared/cv/icons.js';
 import { cloneWithNewIds } from '../../shared/cv/ids.js';
+import { t } from '../../shared/i18n.js';
 
 /* ------------------------------------------------------------------ */
 /* Glisser-déposer dans une liste                                     */
@@ -127,10 +128,7 @@ function textareaField(field, target, ctx) {
       ctx.onChange('input');
     },
   });
-  const hint =
-    field.type === 'rich'
-      ? { ...field, hint: field.hint || '**texte** pour mettre en gras · Entrée pour revenir à la ligne' }
-      : field;
+  const hint = field.type === 'rich' ? { ...field, hint: field.hint || t('form.richHint') } : field;
   return fieldWrapper(hint, area);
 }
 
@@ -194,7 +192,7 @@ function iconField(field, target, ctx) {
   const current = target[field.key] || '';
   const isCustom = current.trim().startsWith('<svg');
   const choices = iconChoices({ logos: field.logos !== false });
-  const label = isCustom ? 'SVG personnalisé' : choices.find((c) => c.value === current)?.label || 'Aucune';
+  const label = isCustom ? t('form.customSvg') : choices.find((c) => c.value === current)?.label || t('form.none');
 
   const grid = h(
     'div',
@@ -221,7 +219,7 @@ function iconField(field, target, ctx) {
     onChange: (event) => {
       const value = event.target.value.trim();
       if (value && !value.startsWith('<svg')) {
-        toast('Le code doit commencer par <svg', { type: 'error' });
+        toast(t('form.svgMustStart'), { type: 'error' });
         return;
       }
       target[field.key] = value;
@@ -236,10 +234,10 @@ function iconField(field, target, ctx) {
       {},
       h('span', { class: 'icon-preview', html: iconSvg(current, { strokeWidth: 1.9 }) }),
       h('span', {}, label),
-      h('span', { class: 'icon-picker-hint' }, 'Changer'),
+      h('span', { class: 'icon-picker-hint' }, t('form.change')),
     ),
     grid,
-    h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Ou coller un SVG personnalisé'), custom),
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('form.pasteSvg')), custom),
   );
   return h('div', { class: 'field' }, h('span', { class: 'field-label' }, field.label), details);
 }
@@ -258,14 +256,14 @@ function imageField(field, target, ctx) {
       const file = event.target.files?.[0];
       if (!file) return;
       if (file.size > MAX_IMAGE_BYTES) {
-        toast('Image trop lourde (10 Mo maximum).', { type: 'error' });
+        toast(t('form.imageTooLarge'), { type: 'error' });
         return;
       }
       target[field.key] = await readFileAsDataUrl(file);
       ctx.onChange('structure');
     },
   });
-  const size = value ? `${Math.round((value.length * 0.75) / 1024)} Ko` : '';
+  const size = value ? t('form.sizeKb', { size: Math.round((value.length * 0.75) / 1024) }) : '';
   return h(
     'div',
     { class: 'field' },
@@ -283,7 +281,7 @@ function imageField(field, target, ctx) {
           'button',
           { type: 'button', class: 'btn btn--secondary btn--small', onClick: () => fileInput.click() },
           uiIcon('upload', 14),
-          h('span', {}, value ? 'Remplacer' : 'Choisir une image'),
+          h('span', {}, value ? t('form.replace') : t('form.chooseImage')),
         ),
         value
           ? h(
@@ -297,7 +295,7 @@ function imageField(field, target, ctx) {
                 },
               },
               uiIcon('trash', 14),
-              h('span', {}, 'Retirer'),
+              h('span', {}, t('form.remove')),
             )
           : null,
         size ? h('span', { class: 'field-hint' }, size) : null,
@@ -314,7 +312,7 @@ function imageField(field, target, ctx) {
 function itemCard({ item, index, list, title, subtitle, body, ctx, compact = false, group = null }) {
   const id = item.id;
   const expanded = ctx.expanded.has(id);
-  const grip = h('span', { class: 'grip', title: 'Glisser pour déplacer' }, uiIcon('grip', 16));
+  const grip = h('span', { class: 'grip', title: t('form.dragToMove') }, uiIcon('grip', 16));
   const actions = h(
     'div',
     { class: 'item-actions' },
@@ -323,7 +321,7 @@ function itemCard({ item, index, list, title, subtitle, body, ctx, compact = fal
       {
         type: 'button',
         class: 'icon-btn',
-        title: 'Dupliquer',
+        title: t('common.duplicate'),
         onClick: (event) => {
           event.stopPropagation();
           list.splice(index + 1, 0, cloneWithNewIds(item));
@@ -337,7 +335,7 @@ function itemCard({ item, index, list, title, subtitle, body, ctx, compact = fal
       {
         type: 'button',
         class: 'icon-btn icon-btn--danger',
-        title: 'Supprimer',
+        title: t('common.delete'),
         onClick: (event) => {
           event.stopPropagation();
           list.splice(index, 1);
@@ -443,7 +441,7 @@ function listField(field, target, ctx) {
       },
     },
     uiIcon('plus', 14),
-    h('span', {}, `Ajouter : ${field.itemLabel.toLowerCase()}`),
+    h('span', {}, t('form.addItem', { item: field.itemLabel.toLowerCase() })),
   );
   makeDropZone(addButton, {
     list,
@@ -472,7 +470,7 @@ function componentsField(field, target, ctx) {
     if (!def) return;
     const body = def.fields.length
       ? h('div', { class: 'fields' }, renderFields(def.fields, component, ctx))
-      : h('p', { class: 'muted' }, 'Ce composant n’a pas de réglage.');
+      : h('p', { class: 'muted' }, t('form.noSettings'));
     container.append(
       itemCard({
         item: component,
@@ -490,7 +488,7 @@ function componentsField(field, target, ctx) {
   const choices = componentChoices(field.context);
   const select = h(
     'select',
-    { class: 'input input--small', 'aria-label': 'Type de composant à ajouter' },
+    { class: 'input input--small', 'aria-label': t('form.componentType') },
     choices.map((choice) => h('option', { value: choice.value }, choice.label)),
   );
   const add = h(
@@ -511,7 +509,7 @@ function componentsField(field, target, ctx) {
         },
       },
       uiIcon('plus', 14),
-      h('span', {}, 'Ajouter le composant'),
+      h('span', {}, t('form.addComponent')),
     ),
   );
   makeDropZone(add, {

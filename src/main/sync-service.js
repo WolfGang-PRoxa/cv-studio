@@ -7,6 +7,7 @@
 
 import crypto from 'node:crypto';
 import http from 'node:http';
+import { getLanguage, t } from '../shared/i18n.js';
 
 export const DEFAULT_SERVICE = 'https://cv.romainpiau.dev';
 export const PROVIDERS = { github: 'GitHub', google: 'Google' };
@@ -40,7 +41,7 @@ export function createClient({ base = DEFAULT_SERVICE, token = '', userAgent = '
         body: json !== undefined ? JSON.stringify(json) : body,
       });
     } catch (error) {
-      throw new ServiceError('service de synchronisation injoignable (pas de connexion Internet ?).', {
+      throw new ServiceError(t('syncService.offline'), {
         code: 'offline',
         cause: error,
       });
@@ -48,12 +49,13 @@ export function createClient({ base = DEFAULT_SERVICE, token = '', userAgent = '
     if (response.ok) return text ? response.text() : response.json();
     const answer = await response.json().catch(() => ({}));
     const code = answer.code || (response.status === 401 ? 'signin' : response.status === 409 ? 'conflict' : '') || '';
-    const message =
-      code === 'signin'
-        ? 'ce poste a été déconnecté du service de synchronisation : se reconnecter dans les paramètres.'
-        : answer.error
-          ? String(answer.error).replace(/\.$/, '') + '.'
-          : `le service de synchronisation a répondu ${response.status}.`;
+    // Erreurs à code : message de l'application, dans sa langue ; sinon celui du service, avec son statut.
+    const known = ['signin', 'blocked', 'identity-used', 'last-identity', 'conflict', 'size', 'quota'];
+    const message = known.includes(code)
+      ? t(`cloud.error.${code}`)
+      : answer.error
+        ? t('syncService.errorWith', { status: response.status, message: String(answer.error).replace(/\.$/, '') })
+        : t('syncService.error', { status: response.status });
     // Même forme que les autres messages de l'application (« Synchronisation impossible : … »).
     const lower = /^\p{Lu}(\p{Ll}|['’])/u.test(message) ? message.charAt(0).toLowerCase() + message.slice(1) : message;
     throw new ServiceError(lower, {
@@ -77,7 +79,7 @@ export function createClient({ base = DEFAULT_SERVICE, token = '', userAgent = '
     /** Valeur d'un élément, vérifiée par son empreinte. */
     async read(hash) {
       const text = await call('GET', `/v1/blobs/${hash}`, { text: true });
-      if (sha256(text) !== hash) throw new ServiceError('contenu reçu altéré : réessayer plus tard.');
+      if (sha256(text) !== hash) throw new ServiceError(t('syncService.corrupt'));
       return JSON.parse(text);
     },
     /** Envoie un élément ; `base` : empreinte actuelle sur le service selon ce poste ('' : absent). Renvoie l'empreinte. */
@@ -93,9 +95,9 @@ export function createClient({ base = DEFAULT_SERVICE, token = '', userAgent = '
 }
 
 function resultPage(ok, text) {
-  const title = ok ? 'Connexion réussie' : 'Connexion impossible';
+  const title = ok ? t('syncService.page.ok') : t('syncService.page.failed');
   const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  return `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+  return `<!doctype html><html lang="${getLanguage()}"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>CV Studio</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef3f8;color:#17263a;
 font:16px system-ui,'Segoe UI',sans-serif}main{max-width:32rem;margin:24px;padding:28px 32px;border-radius:18px;background:#fff;
 box-shadow:0 12px 40px rgba(21,59,120,.12)}h1{margin:0 0 12px;color:${ok ? '#153b78' : '#b42318'};font-size:1.3rem}
@@ -118,7 +120,7 @@ export function signIn({
   signal,
   fetchImpl,
 }) {
-  if (!PROVIDERS[provider]) return Promise.reject(new ServiceError('fournisseur de connexion inconnu.'));
+  if (!PROVIDERS[provider]) return Promise.reject(new ServiceError(t('syncService.unknownProvider')));
   const nonce = crypto.randomBytes(24).toString('base64url');
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -135,7 +137,7 @@ export function signIn({
       const code = url.searchParams.get('code');
       if (!sameNonce || !code || settled) {
         res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(resultPage(false, 'Cette connexion ne vient pas de CV Studio, ou elle a expiré : relancez-la.'));
+        res.end(resultPage(false, t('syncService.page.foreign')));
         return;
       }
       createClient({ base, token, fetchImpl })
@@ -146,16 +148,14 @@ export function signIn({
           res.end(
             resultPage(
               true,
-              result.linked
-                ? `Le compte ${who} permet maintenant lui aussi de se connecter à votre compte CV Studio. Vous pouvez fermer cet onglet et revenir dans CV Studio.`
-                : `Ce poste est connecté avec le compte ${who}. Vous pouvez fermer cet onglet et revenir dans CV Studio.`,
+              result.linked ? t('syncService.page.linked', { who }) : t('syncService.page.connected', { who }),
             ),
           );
           finish(null, result);
         })
         .catch((error) => {
           res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
-          res.end(resultPage(false, `La connexion a échoué : ${error.message}`));
+          res.end(resultPage(false, t('syncService.page.error', { error: error.message })));
           finish(error);
         });
     });
@@ -170,19 +170,19 @@ export function signIn({
       if (error) reject(error);
       else resolve(result);
     }
-    const onAbort = () => finish(new ServiceError('connexion annulée.', { code: 'cancelled' }));
+    const onAbort = () => finish(new ServiceError(t('syncService.cancelled'), { code: 'cancelled' }));
     if (signal?.aborted) {
       onAbort();
       return;
     }
     signal?.addEventListener('abort', onAbort);
     timer = setTimeout(
-      () => finish(new ServiceError('connexion expirée : relancer la connexion.', { code: 'cancelled' })),
+      () => finish(new ServiceError(t('syncService.expired'), { code: 'cancelled' })),
       SIGN_IN_TIMEOUT,
     );
     timer.unref?.();
 
-    server.on('error', (error) => finish(new ServiceError(`connexion impossible : ${error.message}`)));
+    server.on('error', (error) => finish(new ServiceError(t('syncService.connectFailed', { error: error.message }))));
     server.listen(0, '127.0.0.1', async () => {
       const port = server.address().port;
       let url;
@@ -201,7 +201,7 @@ export function signIn({
       try {
         await openUrl(url);
       } catch (error) {
-        finish(new ServiceError(`impossible d'ouvrir le navigateur : ${error.message}`));
+        finish(new ServiceError(t('syncService.browserFailed', { error: error.message })));
       }
     });
   });

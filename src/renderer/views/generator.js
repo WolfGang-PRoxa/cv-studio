@@ -7,6 +7,7 @@ import { createPreview } from '../components/preview.js';
 import { buildTree } from '../../shared/cv/schema.js';
 import { clone, newId } from '../../shared/cv/ids.js';
 import { cleanEdits, textFieldsOf, textValue } from '../../shared/cv/edits.js';
+import { t } from '../../shared/i18n.js';
 
 export function mount(container, params, { navigate, setDirty }) {
   const existing = params?.cvId ? state.cvs.find((cv) => cv.id === params.cvId) : null;
@@ -32,14 +33,14 @@ export function mount(container, params, { navigate, setDirty }) {
     class: 'input',
     type: 'text',
     value: existing?.name || '',
-    placeholder: 'Ex. : Candidature job d’été — magasin',
+    placeholder: t('generator.namePlaceholder'),
     onInput: () => setDirty(true),
   });
   const notesInput = h('textarea', {
     class: 'input',
     rows: 2,
     value: existing?.notes || '',
-    placeholder: 'Notes personnelles (facultatif) : destinataire, offre…',
+    placeholder: t('generator.notesPlaceholder'),
     onInput: () => setDirty(true),
   });
   const treeEl = h('div', { class: 'hide-tree', role: 'tree' });
@@ -49,7 +50,7 @@ export function mount(container, params, { navigate, setDirty }) {
   const searchInput = h('input', {
     class: 'input input--small',
     type: 'search',
-    placeholder: 'Filtrer les éléments…',
+    placeholder: t('generator.filterPlaceholder'),
     onInput: (event) => {
       filter = event.target.value.trim().toLowerCase();
       renderTree();
@@ -71,22 +72,20 @@ export function mount(container, params, { navigate, setDirty }) {
             onClick: () => navigate('library', existing ? { cvId: existing.id } : {}),
           },
           uiIcon('arrowLeft', 15),
-          h('span', {}, 'Mes CV'),
+          h('span', {}, t('nav.library')),
         ),
-        h('h1', {}, existing ? `Contenu · ${existing.name}` : 'Nouveau CV'),
-        h(
-          'p',
-          { class: 'muted' },
-          existing
-            ? 'Les cases décochées masquent l’élément (et tout ce qu’il contient) dans ce CV. Le crayon modifie ses textes dans ce CV seulement.'
-            : 'Le CV est généré à partir du CV de référence enregistré. Les cases décochées masquent l’élément et tout ce qu’il contient ; le crayon modifie ses textes dans ce CV seulement, sans toucher au CV de référence.',
-        ),
+        h('h1', {}, existing ? t('generator.contentTitle', { name: existing.name }) : t('library.newCv')),
+        h('p', { class: 'muted' }, existing ? t('generator.introExisting') : t('generator.introNew')),
       ),
       h(
         'div',
         { class: 'view-actions' },
-        button('Annuler', { onClick: () => navigate('library', existing ? { cvId: existing.id } : {}) }),
-        button(existing ? 'Enregistrer' : 'Créer le CV', { icon: 'save', variant: 'primary', onClick: save }),
+        button(t('common.cancel'), { onClick: () => navigate('library', existing ? { cvId: existing.id } : {}) }),
+        button(existing ? t('common.save') : t('generator.create'), {
+          icon: 'save',
+          variant: 'primary',
+          onClick: save,
+        }),
       ),
     ),
     h(
@@ -95,15 +94,15 @@ export function mount(container, params, { navigate, setDirty }) {
       h(
         'section',
         { class: 'generator-form' },
-        h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Nom du CV'), nameInput),
-        h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Notes'), notesInput),
+        h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('generator.name')), nameInput),
+        h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('generator.notes')), notesInput),
         h(
           'div',
           { class: 'tree-toolbar' },
-          h('strong', {}, 'Éléments du CV'),
+          h('strong', {}, t('generator.elements')),
           counter,
           h('div', { class: 'spacer' }),
-          button('Tout afficher', {
+          button(t('generator.showAll'), {
             size: 'small',
             variant: 'ghost',
             icon: 'eye',
@@ -112,7 +111,7 @@ export function mount(container, params, { navigate, setDirty }) {
               changed();
             },
           }),
-          button('Tout replier', {
+          button(t('generator.collapseAll'), {
             size: 'small',
             variant: 'ghost',
             onClick: () => {
@@ -148,7 +147,7 @@ export function mount(container, params, { navigate, setDirty }) {
       type: 'checkbox',
       checked: !selfHidden,
       disabled: ancestorsHidden || node.locked,
-      title: node.locked ? 'L’en-tête reste toujours affiché' : null,
+      title: node.locked ? t('generator.heroLocked') : null,
       'aria-label': `Afficher : ${node.label}`,
       onChange: (event) => {
         if (event.target.checked) hidden.delete(node.id);
@@ -172,7 +171,7 @@ export function mount(container, params, { navigate, setDirty }) {
             {
               type: 'button',
               class: `tree-toggle${isCollapsed ? '' : ' is-open'}`,
-              'aria-label': isCollapsed ? 'Déplier' : 'Replier',
+              'aria-label': isCollapsed ? t('generator.expand') : t('generator.collapse'),
               onClick: () => {
                 if (collapsed.has(node.id)) collapsed.delete(node.id);
                 else collapsed.add(node.id);
@@ -186,8 +185,10 @@ export function mount(container, params, { navigate, setDirty }) {
         'label',
         { class: 'tree-label' },
         checkbox,
-        h('span', { class: 'tree-text' }, node.label || '(sans titre)'),
-        editedCount ? h('span', { class: 'tree-edited', title: 'Textes modifiés dans ce CV' }, 'modifié') : null,
+        h('span', { class: 'tree-text' }, node.label || t('common.untitled')),
+        editedCount
+          ? h('span', { class: 'tree-edited', title: t('generator.editedTitle') }, t('generator.edited'))
+          : null,
         h('span', { class: 'tree-kind' }, node.kind),
       ),
       texts.length
@@ -196,7 +197,7 @@ export function mount(container, params, { navigate, setDirty }) {
             {
               type: 'button',
               class: `icon-btn tree-edit${isEditing ? ' is-active' : ''}`,
-              title: isEditing ? 'Fermer les textes' : 'Modifier les textes de cet élément dans ce CV',
+              title: isEditing ? t('generator.closeTexts') : t('generator.editTexts'),
               'aria-expanded': String(isEditing),
               onClick: () => {
                 if (editing.has(node.id)) editing.delete(node.id);
@@ -257,7 +258,7 @@ export function mount(container, params, { navigate, setDirty }) {
                 {
                   type: 'button',
                   class: 'link-btn',
-                  title: reference ? `Texte du CV de référence : ${reference}` : 'Texte du CV de référence',
+                  title: reference ? t('generator.referenceTextIs', { text: reference }) : t('generator.referenceText'),
                   onClick: (event) => {
                     event.preventDefault();
                     owner[field.key] = reference ?? '';
@@ -267,27 +268,26 @@ export function mount(container, params, { navigate, setDirty }) {
                     changed();
                   },
                 },
-                'Reprendre le texte de référence',
+                t('generator.useReference'),
               )
             : null,
         ),
         input,
-        field.type === 'rich' ? h('span', { class: 'field-hint' }, '**texte** pour mettre en gras') : null,
+        field.type === 'rich' ? h('span', { class: 'field-hint' }, t('generator.boldHint')) : null,
       );
     });
     return h(
       'div',
       { class: 'tree-texts', style: { marginLeft: `${30 + depth * 18}px` } },
-      h('p', { class: 'field-hint' }, 'Modifié dans ce CV seulement : le CV de référence ne change pas.'),
+      h('p', { class: 'field-hint' }, t('generator.editedOnlyHere')),
       ...fields,
     );
   }
 
   function updateCounter() {
     const edited = Object.values(edits).reduce((total, fields) => total + Object.keys(fields).length, 0);
-    counter.textContent = edited
-      ? `${hidden.size} masqué(s) · ${edited} texte(s) modifié(s)`
-      : `${hidden.size} masqué(s)`;
+    const hiddenText = t('generator.hiddenCount', { count: hidden.size });
+    counter.textContent = edited ? `${hiddenText} · ${t('generator.editedCount', { count: edited })}` : hiddenText;
   }
 
   function renderTree() {
@@ -313,15 +313,15 @@ export function mount(container, params, { navigate, setDirty }) {
   async function save() {
     const name = nameInput.value.trim();
     if (!name) {
-      toast('Un nom est nécessaire pour enregistrer le CV.', { type: 'error' });
+      toast(t('generator.nameRequired'), { type: 'error' });
       nameInput.focus();
       return;
     }
     if (!existing && state.cvs.some((cv) => cv.name.toLowerCase() === name.toLowerCase())) {
       const ok = await confirmDialog({
-        title: 'Nom déjà utilisé',
-        message: `Un CV nommé « ${name} » existe déjà. Créer quand même un second CV avec ce nom ?`,
-        confirmLabel: 'Créer quand même',
+        title: t('generator.nameTaken.title'),
+        message: t('generator.nameTaken.message', { name }),
+        confirmLabel: t('generator.nameTaken.confirm'),
       });
       if (!ok) return;
     }
@@ -341,7 +341,7 @@ export function mount(container, params, { navigate, setDirty }) {
         };
     const saved = await saveCv(record);
     setDirty(false);
-    toast(existing ? 'CV enregistré' : 'CV créé');
+    toast(existing ? t('generator.saved') : t('generator.created'));
     navigate('library', { cvId: saved.id });
   }
 

@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // Règles communes (interface et processus principal) pour les releases de CV.
 // Les tags des CV commencent par « cv- » : ils ne ressemblent jamais à une version
 // de l'application (vX.Y.Z), dont les releases servent aux mises à jour automatiques.
@@ -20,10 +21,9 @@ export function slugify(text, fallback = 'cv') {
 /** Message d'erreur si le tag n'est pas un tag de CV valide, sinon null. */
 export function validateCvTag(tag) {
   const value = String(tag || '').trim();
-  if (!value.startsWith(CV_TAG_PREFIX)) return `le tag doit commencer par « ${CV_TAG_PREFIX} ».`;
-  if (!/^cv-[A-Za-z0-9._-]+$/.test(value))
-    return 'le tag ne peut contenir que des lettres sans accent, des chiffres, des points et des tirets.';
-  if (/\.\.|\.lock$|\.$/.test(value)) return 'tag invalide.';
+  if (!value.startsWith(CV_TAG_PREFIX)) return t('tag.prefix', { prefix: CV_TAG_PREFIX });
+  if (!/^cv-[A-Za-z0-9._-]+$/.test(value)) return t('tag.characters');
+  if (/\.\.|\.lock$|\.$/.test(value)) return t('tag.invalid');
   return null;
 }
 

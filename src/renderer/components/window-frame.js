@@ -2,6 +2,7 @@
 // et un rectangle (la future fenêtre) se déplace et se redimensionne à la souris.
 
 import { h } from '../lib/dom.js';
+import { t } from '../../shared/i18n.js';
 
 const HANDLES = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
 
@@ -32,7 +33,7 @@ export function createWindowFrame({ displays, bounds, min, onChange, onCommit })
   const surface = h('div', { class: 'frame-surface' });
   const windowBox = h(
     'div',
-    { class: 'frame-window', tabindex: '0', 'aria-label': 'Fenêtre de l’application (déplacer ou redimensionner)' },
+    { class: 'frame-window', tabindex: '0', 'aria-label': t('windowFrame.label') },
     h('div', { class: 'frame-window-bar' }, h('span', {}), h('span', {}), h('span', {})),
     h('div', { class: 'frame-window-label' }),
     HANDLES.map((dir) => h('span', { class: `frame-handle frame-handle--${dir}`, dataset: { dir } })),
@@ -44,7 +45,7 @@ export function createWindowFrame({ displays, bounds, min, onChange, onCommit })
       h(
         'span',
         { class: 'frame-screen-label' },
-        `Écran ${display.index}${display.primary ? ' (principal)' : ''} · ${display.bounds.width}×${display.bounds.height}`,
+        `${t(display.primary ? 'windowFrame.primaryScreen' : 'windowFrame.screen', { index: display.index })} · ${display.bounds.width}×${display.bounds.height}`,
       ),
     ),
   );
