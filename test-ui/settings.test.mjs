@@ -111,8 +111,9 @@ describe('settings view', { timeout: 120_000 }, () => {
     await win.getByText('Shortcuts are only available on Windows.').waitFor();
   });
 
-  test('finishes checking the GitHub connection, which cannot be reached', async () => {
-    await win.locator('.github-status.is-error', { hasText: 'could not connect to GitHub' }).waitFor();
+  // Without a token (CI) or with one but no network (the GitHub API points nowhere), publishing is off.
+  test('finishes checking the GitHub connection, which cannot publish here', async () => {
+    await win.locator('.github-status.is-error', { hasText: /^Cannot publish: / }).waitFor();
     assert.equal(await win.getByText('Checking the connection…').count(), 0);
   });
 
