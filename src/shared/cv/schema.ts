@@ -4,9 +4,26 @@
 // - à l'arbre des éléments (sélection, masquage dans les CV générés) ;
 // - à la création de nouveaux éléments avec des valeurs par défaut.
 
-import { newId } from './ids.js';
-import { textOnly } from './markup.js';
-import { getLanguage, t } from '../i18n.js';
+import { newId } from './ids';
+import { textOnly } from './markup';
+import { getLanguage, t } from '../i18n';
+import type {
+  BlockDef,
+  ComponentContext,
+  ComponentDef,
+  Cv,
+  CvActions,
+  CvAnimations,
+  CvBlock,
+  CvObject,
+  FieldDef,
+  FieldOption,
+  IndexedTreeNode,
+  TreeNode,
+  ZoneKey,
+} from './types';
+
+export type * from './types';
 
 export const SCHEMA_VERSION = 1;
 
@@ -14,7 +31,7 @@ export const SCHEMA_VERSION = 1;
 /* Options partagées                                                  */
 /* ------------------------------------------------------------------ */
 
-export const REVEAL_OPTIONS = [
+export const REVEAL_OPTIONS: FieldOption[] = [
   { value: 'fade-up', label: t('schema.fadeUp') },
   { value: 'fade', label: t('schema.fade') },
   { value: 'zoom', label: 'Zoom' },
@@ -22,7 +39,7 @@ export const REVEAL_OPTIONS = [
   { value: 'none', label: t('schema.noneF') },
 ];
 
-const BLOCK_ANIMATION_FIELD = {
+const BLOCK_ANIMATION_FIELD: FieldDef = {
   key: 'animation',
   label: t('schema.revealAnimation'),
   type: 'select',
@@ -30,7 +47,7 @@ const BLOCK_ANIMATION_FIELD = {
   default: 'inherit',
 };
 
-export const ZONES = [
+export const ZONES: { key: ZoneKey; label: string; hint: string }[] = [
   { key: 'top', label: t('schema.zone.top'), hint: t('schema.zone.topHint') },
   { key: 'main', label: t('schema.zone.main'), hint: t('schema.zone.mainHint') },
   { key: 'side', label: t('schema.zone.side'), hint: t('schema.zone.sideHint') },
@@ -40,7 +57,7 @@ export const ZONES = [
 /* Fabriques de champs                                                */
 /* ------------------------------------------------------------------ */
 
-const textList = (key, label, itemLabel = t('schema.element')) => ({
+const textList = (key: string, label: string, itemLabel = t('schema.element')): FieldDef => ({
   key,
   label,
   type: 'list',
@@ -51,7 +68,7 @@ const textList = (key, label, itemLabel = t('schema.element')) => ({
   describe: (item) => textOnly(item.text) || t('schema.empty'),
 });
 
-const keyValueList = (key, label) => ({
+const keyValueList = (key: string, label: string): FieldDef => ({
   key,
   label,
   type: 'list',
@@ -68,7 +85,7 @@ const keyValueList = (key, label) => ({
 /* Composants (contenu des encadrés et des fenêtres détaillées)       */
 /* ------------------------------------------------------------------ */
 
-export const COMPONENT_TYPES = {
+export const COMPONENT_TYPES: Record<string, ComponentDef> = {
   /* -- Résumé (dans l'encadré du CV) -- */
   bullets: {
     label: t('schema.bullets'),
@@ -103,14 +120,14 @@ export const COMPONENT_TYPES = {
       type: 'keyvalues',
       items: [{ id: newId('kv'), key: t('schema.label'), value: t('schema.value') }],
     }),
-    describe: (c) => (c.items || []).map((i) => textOnly(i.key)).join(', '),
+    describe: (c) => (c.items || []).map((i: CvObject) => textOnly(i.key)).join(', '),
   },
   tags: {
     label: t('schema.tags'),
     contexts: ['summary', 'detail'],
     fields: [textList('items', t('schema.tags'), t('schema.tag'))],
     create: () => ({ id: newId('c'), type: 'tags', items: [{ id: newId('t'), text: t('schema.tag') }] }),
-    describe: (c) => (c.items || []).map((i) => textOnly(i.text)).join(', '),
+    describe: (c) => (c.items || []).map((i: CvObject) => textOnly(i.text)).join(', '),
   },
   subheading: {
     label: t('schema.subtitle'),
@@ -223,7 +240,7 @@ export const COMPONENT_TYPES = {
       },
     ],
     create: () => ({ id: newId('c'), type: 'projects', items: [] }),
-    describe: (c) => (c.items || []).map((i) => textOnly(i.title)).join(', '),
+    describe: (c) => (c.items || []).map((i: CvObject) => textOnly(i.title)).join(', '),
   },
   tiles: {
     label: t('schema.logoTiles'),
@@ -244,7 +261,7 @@ export const COMPONENT_TYPES = {
       },
     ],
     create: () => ({ id: newId('c'), type: 'tiles', items: [] }),
-    describe: (c) => (c.items || []).map((i) => textOnly(i.title)).join(', '),
+    describe: (c) => (c.items || []).map((i: CvObject) => textOnly(i.title)).join(', '),
   },
   infopanels: {
     label: t('schema.infoPanels'),
@@ -267,7 +284,7 @@ export const COMPONENT_TYPES = {
       },
     ],
     create: () => ({ id: newId('c'), type: 'infopanels', items: [] }),
-    describe: (c) => (c.items || []).map((i) => textOnly(i.title)).join(', '),
+    describe: (c) => (c.items || []).map((i: CvObject) => textOnly(i.title)).join(', '),
   },
   cards: {
     label: t('schema.cards'),
@@ -325,7 +342,7 @@ export const COMPONENT_TYPES = {
       },
     ],
     create: () => ({ id: newId('c'), type: 'cards', items: [] }),
-    describe: (c) => (c.items || []).map((i) => textOnly(i.title)).join(', '),
+    describe: (c) => (c.items || []).map((i: CvObject) => textOnly(i.title)).join(', '),
   },
   score: {
     label: t('schema.score'),
@@ -339,7 +356,7 @@ export const COMPONENT_TYPES = {
   },
 };
 
-export function componentChoices(context) {
+export function componentChoices(context: ComponentContext): FieldOption[] {
   return Object.entries(COMPONENT_TYPES)
     .filter(([, def]) => def.contexts.includes(context))
     .map(([value, def]) => ({ value, label: def.label }));
@@ -349,7 +366,7 @@ export function componentChoices(context) {
 /* Fenêtre détaillée                                                  */
 /* ------------------------------------------------------------------ */
 
-const DETAIL_FIELD = {
+const DETAIL_FIELD: FieldDef = {
   key: 'detail',
   label: t('schema.detail'),
   type: 'group',
@@ -363,13 +380,20 @@ const DETAIL_FIELD = {
   ],
 };
 
-const newDetail = (title) => ({ id: newId('detail'), enabled: false, kicker: '', title, subtitle: '', components: [] });
+const newDetail = (title: string): CvObject => ({
+  id: newId('detail'),
+  enabled: false,
+  kicker: '',
+  title,
+  subtitle: '',
+  components: [],
+});
 
 /* ------------------------------------------------------------------ */
 /* Blocs (rubriques placées dans les zones du CV)                     */
 /* ------------------------------------------------------------------ */
 
-export const BLOCK_TYPES = {
+export const BLOCK_TYPES: Record<string, BlockDef> = {
   timeline: {
     label: t('schema.timelineBlock'),
     description: t('schema.timelineBlockHint'),
@@ -493,7 +517,7 @@ export const BLOCK_TYPES = {
   },
 };
 
-export function blockChoices() {
+export function blockChoices(): FieldOption[] {
   return Object.entries(BLOCK_TYPES).map(([value, def]) => ({ value, label: def.label, description: def.description }));
 }
 
@@ -501,7 +525,7 @@ export function blockChoices() {
 /* En-tête, document, animations, actions                             */
 /* ------------------------------------------------------------------ */
 
-export const CONTACT_TYPES = [
+export const CONTACT_TYPES: (FieldOption & { icon: string })[] = [
   { value: 'phone', label: t('schema.contact.phone'), icon: 'phone' },
   { value: 'email', label: t('schema.contact.email'), icon: 'mail' },
   { value: 'location', label: t('schema.contact.location'), icon: 'pin' },
@@ -509,7 +533,7 @@ export const CONTACT_TYPES = [
   { value: 'text', label: t('schema.contact.text'), icon: 'license' },
 ];
 
-export const HERO_FIELDS = [
+export const HERO_FIELDS: FieldDef[] = [
   { key: 'photo', label: 'Photo', type: 'image' },
   { key: 'photoAlt', label: t('schema.photoAlt'), type: 'text' },
   { key: 'firstName', label: t('schema.firstName'), type: 'text' },
@@ -541,7 +565,7 @@ export const HERO_FIELDS = [
   },
 ];
 
-export const DOCUMENT_FIELDS = [
+export const DOCUMENT_FIELDS: FieldDef[] = [
   { key: 'title', label: t('schema.pageTitle'), type: 'text' },
   { key: 'description', label: t('schema.metaDescription'), type: 'textarea', rows: 2 },
   {
@@ -557,7 +581,7 @@ export const DOCUMENT_FIELDS = [
   { key: 'footerRight', label: t('schema.footerRight'), type: 'text' },
 ];
 
-export const ACTION_FIELDS = [
+export const ACTION_FIELDS: FieldDef[] = [
   { key: 'download', label: t('schema.showDownload'), type: 'checkbox' },
   { key: 'theme', label: t('schema.showTheme'), type: 'checkbox' },
   {
@@ -571,7 +595,7 @@ export const ACTION_FIELDS = [
   },
 ];
 
-export const ANIMATION_FIELDS = [
+export const ANIMATION_FIELDS: FieldDef[] = [
   { key: 'cardArrive', label: t('schema.cardArrive'), type: 'checkbox' },
   {
     key: 'cardArriveDuration',
@@ -638,7 +662,7 @@ export const ANIMATION_FIELDS = [
   },
 ];
 
-export const DEFAULT_ANIMATIONS = {
+export const DEFAULT_ANIMATIONS: CvAnimations = {
   cardArrive: true,
   cardArriveDuration: 850,
   reveal: 'fade-up',
@@ -651,10 +675,10 @@ export const DEFAULT_ANIMATIONS = {
   modal: 'depth',
 };
 
-export const DEFAULT_ACTIONS = { download: true, theme: true, defaultTheme: 'light' };
+export const DEFAULT_ACTIONS: CvActions = { download: true, theme: true, defaultTheme: 'light' };
 
 /** CV vide, point de départ d'une nouvelle base. */
-export function createEmptyCv() {
+export function createEmptyCv(): Cv {
   return {
     schemaVersion: SCHEMA_VERSION,
     revision: 1,
@@ -675,9 +699,9 @@ export function createEmptyCv() {
 }
 
 /** Complète un CV chargé avec les valeurs par défaut manquantes. */
-export function normalizeCv(cv) {
+export function normalizeCv(cv: Partial<Cv>): Cv {
   const base = createEmptyCv();
-  const result = { ...base, ...cv };
+  const result: Cv = { ...base, ...cv };
   result.document = { ...base.document, ...(cv.document || {}) };
   result.animations = { ...DEFAULT_ANIMATIONS, ...(cv.animations || {}) };
   result.actions = { ...DEFAULT_ACTIONS, ...(cv.actions || {}) };
@@ -695,28 +719,32 @@ export function normalizeCv(cv) {
  * Chaque nœud : { id, label, kind, path, fields, children } ; `fields` : champs du schéma de l'objet.
  * `path` désigne l'objet dans le CV (suite de clés), ce qui permet de l'éditer.
  */
-export function buildTree(cv) {
-  const nodes = [];
+export function buildTree(cv: Cv): TreeNode[] {
+  const nodes: TreeNode[] = [];
 
-  const listChildren = (fields, owner, path) => {
-    const children = [];
+  const listChildren = (
+    fields: FieldDef[] | undefined,
+    owner: CvObject | undefined,
+    path: TreeNode['path'],
+  ): TreeNode[] => {
+    const children: TreeNode[] = [];
     for (const field of fields || []) {
       const value = owner?.[field.key];
       if (field.type === 'list' && Array.isArray(value)) {
-        value.forEach((item, index) => {
+        value.forEach((item: CvObject, index: number) => {
           if (!item?.id) return;
           children.push({
             id: item.id,
-            label: field.describe ? field.describe(item) : field.itemLabel,
-            kind: field.itemLabel,
+            label: field.describe ? field.describe(item) : (field.itemLabel ?? ''),
+            kind: field.itemLabel ?? '',
             path: [...path, field.key, index],
-            fields: field.compact ? [{ key: 'text', label: field.itemLabel, type: 'text' }] : field.fields || [],
+            fields: field.compact ? [{ key: 'text', label: field.itemLabel ?? '', type: 'text' }] : field.fields || [],
             children: listChildren(field.fields, item, [...path, field.key, index]),
           });
         });
       } else if (field.type === 'components' && Array.isArray(value)) {
-        value.forEach((component, index) => {
-          const def = COMPONENT_TYPES[component.type];
+        value.forEach((component: CvObject, index: number) => {
+          const def = COMPONENT_TYPES[component.type ?? ''];
           if (!def || !component.id) return;
           const componentPath = [...path, field.key, index];
           children.push({
@@ -760,10 +788,10 @@ export function buildTree(cv) {
   });
 
   for (const zone of ZONES) {
-    (cv.zones[zone.key] || []).forEach((block, index) => {
+    (cv.zones[zone.key] || []).forEach((block: CvBlock, index: number) => {
       const def = BLOCK_TYPES[block.type];
       if (!def) return;
-      const path = ['zones', zone.key, index];
+      const path: TreeNode['path'] = ['zones', zone.key, index];
       nodes.push({
         id: block.id,
         label: def.describe(block) || def.label,
@@ -779,9 +807,9 @@ export function buildTree(cv) {
 }
 
 /** Index id → nœud de l'arbre (avec parent). */
-export function indexTree(nodes) {
-  const index = new Map();
-  const visit = (node, parent) => {
+export function indexTree(nodes: TreeNode[]): Map<string, IndexedTreeNode> {
+  const index = new Map<string, IndexedTreeNode>();
+  const visit = (node: TreeNode, parent: TreeNode | null): void => {
     index.set(node.id, { ...node, parent: parent?.id || null });
     node.children.forEach((child) => visit(child, node));
   };
@@ -790,16 +818,18 @@ export function indexTree(nodes) {
 }
 
 /** Lit la valeur désignée par un chemin. */
-export function getAtPath(object, path) {
-  return path.reduce((value, key) => (value == null ? undefined : value[key]), object);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- chemin dans un objet décrit par le schéma
+export function getAtPath(object: unknown, path: readonly (string | number)[]): any {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return path.reduce<any>((value, key) => (value == null ? undefined : value[key]), object);
 }
 
 /** Recherche le chemin d'un élément à partir de son identifiant. */
-export function findPathById(cv, id) {
-  let found = null;
-  const visit = (node, path) => {
+export function findPathById(cv: unknown, id: string): (string | number)[] | null {
+  let found: (string | number)[] | null = null;
+  const visit = (node: unknown, path: (string | number)[]): void => {
     if (found || !node || typeof node !== 'object') return;
-    if (!Array.isArray(node) && node.id === id) {
+    if (!Array.isArray(node) && (node as { id?: unknown }).id === id) {
       found = path;
       return;
     }

@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 
-import { applyEdits, cleanEdits, textFieldsOf, textValue } from '../src/shared/cv/edits.js';
-import { buildTree } from '../src/shared/cv/schema.js';
+import { applyEdits, cleanEdits, textFieldsOf, textValue } from '../src/shared/cv/edits';
+import { buildTree } from '../src/shared/cv/schema';
+import type { Cv, CvEdits, TreeNode } from '../src/shared/cv/types';
 
-const sample = JSON.parse(fs.readFileSync(new URL('../src/shared/cv/sample-cv.json', import.meta.url), 'utf8'));
+const sample: Cv = JSON.parse(fs.readFileSync(new URL('../src/shared/cv/sample-cv.json', import.meta.url), 'utf8'));
 const copy = () => structuredClone(sample);
-const node = (cv, id) => {
-  const find = (nodes) => {
+const node = (cv: Cv, id: string): TreeNode => {
+  const find = (nodes: TreeNode[]): TreeNode | null => {
     for (const n of nodes) {
       if (n.id === id) return n;
       const found = find(n.children);
@@ -16,7 +17,9 @@ const node = (cv, id) => {
     }
     return null;
   };
-  return find(buildTree(cv));
+  const found = find(buildTree(cv));
+  if (!found) throw new Error(`élément ${id} absent`);
+  return found;
 };
 
 describe('textFieldsOf', () => {
@@ -49,7 +52,7 @@ describe('applyEdits', () => {
     const cv = applyEdits(copy(), {
       missing: { title: 'x' },
       'item-but': { photo: 'x', unknown: 'y', date: 42 },
-    });
+    } as unknown as CvEdits);
     assert.deepEqual(cv, sample);
   });
 });

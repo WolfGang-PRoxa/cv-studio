@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 
 import { buildReleaseNotes, extractSection } from '../scripts/changelog-notes.mjs';
 
@@ -62,7 +62,7 @@ describe('extractSection', () => {
 });
 
 describe('buildReleaseNotes', () => {
-  const withChangelogs = (english, french, callback) => {
+  const withChangelogs = (english: string, french: string, callback: (root: string) => void) => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'changelog-notes-'));
     try {
       fs.writeFileSync(path.join(root, 'CHANGELOG.md'), english);

@@ -1,10 +1,10 @@
-import { test, describe } from 'node:test';
+import { test, describe } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { adoptLegacyLogs, createLogFile, describe as describeValue, formatLine, redact } from '../src/main/log-core.js';
+import { adoptLegacyLogs, createLogFile, describe as describeValue, formatLine, redact } from '../src/main/log-core';
 
 describe('formatLine', () => {
   test('date, niveau, version et partie de l’application', () => {

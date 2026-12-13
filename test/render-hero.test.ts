@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 
-import { renderCvHtml } from '../src/shared/cv/render.js';
+import { renderCvHtml } from '../src/shared/cv/render';
+import type { Cv } from '../src/shared/cv/types';
 
-const sample = JSON.parse(fs.readFileSync(new URL('../src/shared/cv/sample-cv.json', import.meta.url), 'utf8'));
+const sample: Cv = JSON.parse(fs.readFileSync(new URL('../src/shared/cv/sample-cv.json', import.meta.url), 'utf8'));
 
-function heroTag(cv) {
-  return renderCvHtml(cv).match(/<header class="[^"]*"/)[0];
+function heroTag(cv: Cv): string | undefined {
+  return renderCvHtml(cv).match(/<header class="[^"]*"/)?.[0];
 }
 
 describe('renderCvHtml header', () => {

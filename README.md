@@ -110,8 +110,9 @@ npm start          # builds the app into out/ and runs it as it will be installe
 npm run build      # builds main process, preload and interface into out/ (electron-vite)
 npm run format     # formats all the code with Prettier
 npm run lint       # analyzes the code with ESLint
-npm run check      # Prettier (check), ESLint, then scripts/check.mjs: syntax, ids, rendering, hiding
-npm test           # unit tests (node --test, test/ folder)
+npm run check      # Prettier (check) and ESLint
+npm run typecheck  # TypeScript, without building
+npm test           # unit tests (vitest, test/ folder): rendering, ids, hiding, sync, i18n…
 npm run test:layout  # layout tests in the real window, at 960 to 2560 px (Linux without a screen: xvfb-run -a)
 npm run dist       # builds the installer in dist/ without publishing it
 ```
@@ -182,10 +183,10 @@ src/
     github.js           Publishing CVs as GitHub releases
     sync.js             Sync between computers (account or folder)
     sync-service.js     Sync service client and browser sign-in (tested)
-    sync-crypto.js      Encryption of synced data (checked by check.mjs)
+    sync-crypto.js      Encryption of synced data (checked by the tests)
     window-bounds.js    Window size and position at launch
     shortcuts.js        Desktop and Start menu shortcuts
-    shortcut-rules.js   Detection of an existing shortcut (checked by check.mjs and tests)
+    shortcut-rules.js   Detection of an existing shortcut (checked by the tests)
     preload.cjs         Secure bridge to the interface
   renderer/             App interface
     app.js              Navigation between views
@@ -196,7 +197,7 @@ src/
   shared/i18n.js       Interface language: t(), plurals, dates (tested)
   shared/github-tags.js Rules for CV release tags
   shared/report.js      Pre-filled GitHub issue for “Report a problem” (tested)
-  shared/sync-merge.js  Three-way merge for sync (checked by check.mjs and tests)
+  shared/sync-merge.js  Three-way merge for sync (checked by the tests)
   shared/cv/            CV engine, shared by the interface and the exports
     schema.js           Block and component types, editable fields
     render.js           HTML generation for a CV
@@ -205,10 +206,9 @@ src/
     sample-cv.json      Fictional sample CV shipped with the app (French; sample-cv.en.json in English)
     template/           Stylesheet and script embedded in each CV
 cloudflare/             cv.romainpiau.dev sync service (Cloudflare Worker, see its README)
-scripts/check.mjs       Automatic checks
 scripts/release.mjs     Publishing a version: checks, then pushes the vX.Y.Z tag
 scripts/changelog-notes.mjs  Release notes taken from both changelogs
-test/                   Unit tests (node --test)
+test/                   Unit tests (vitest)
 build/                  App icon
 .github/workflows/      CI (checks and tests on every push) and release (vX.Y.Z tags)
 ```

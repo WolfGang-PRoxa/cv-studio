@@ -5,7 +5,14 @@
 /** GitHub refuse les adresses trop longues : le texte est raccourci au-delà de cette taille. */
 export const MAX_BODY = 6000;
 
-export function reportBody({ description = '', version = '?', system = '?', logLines = [] }) {
+export interface ReportInput {
+  description?: string;
+  version?: string;
+  system?: string;
+  logLines?: string[];
+}
+
+export function reportBody({ description = '', version = '?', system = '?', logLines = [] }: ReportInput): string {
   const parts = [
     '## Description',
     String(description).trim() || '_To be completed: what happened, and what was expected._',
@@ -21,7 +28,7 @@ export function reportBody({ description = '', version = '?', system = '?', logL
 }
 
 /** Raccourcit le corps en gardant la fin du journal (les lignes les plus récentes). */
-export function fitBody(input, max = MAX_BODY) {
+export function fitBody(input: ReportInput, max = MAX_BODY): string {
   const lines = [...(input.logLines || [])];
   let body = reportBody({ ...input, logLines: lines });
   while (body.length > max && lines.length) {
@@ -31,7 +38,7 @@ export function fitBody(input, max = MAX_BODY) {
   return body.length > max ? `${body.slice(0, max - 1)}…` : body;
 }
 
-export function issueUrl(repo, { title = '', ...input }) {
+export function issueUrl(repo: string, { title = '', ...input }: ReportInput & { title?: string }): string {
   const query = new URLSearchParams({
     title: String(title).trim() || 'Problem in CV Studio',
     body: fitBody(input),

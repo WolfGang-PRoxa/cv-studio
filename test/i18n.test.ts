@@ -1,23 +1,23 @@
-import { test, describe } from 'node:test';
+import { test, describe } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { DICTIONARIES, formatDate, languageFromTags, savedLanguage, t } from '../src/shared/i18n.js';
-import { CV_TEXTS, cvText, cvTextLanguage, runtimeTexts } from '../src/shared/cv/cv-text.js';
-import { renderCvHtml } from '../src/shared/cv/render.js';
+import { DICTIONARIES, formatDate, languageFromTags, savedLanguage, t } from '../src/shared/i18n';
+import { CV_TEXTS, cvText, cvTextLanguage, runtimeTexts } from '../src/shared/cv/cv-text';
+import { renderCvHtml } from '../src/shared/cv/render';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { en, fr } = DICTIONARIES;
-const varsOf = (text) => [...String(text).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+const varsOf = (text: unknown): string[] => [...String(text).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
-function sourceFiles(dir) {
-  const files = [];
+function sourceFiles(dir: string): string[] {
+  const files: string[] = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) files.push(...sourceFiles(full));
-    else if (/\.(c?m?js)$/.test(entry.name)) files.push(full);
+    else if (/\.(c?m?[jt]sx?)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) files.push(full);
   }
   return files;
 }
@@ -37,7 +37,7 @@ describe('dictionnaires', () => {
   });
 
   test('chaque clé utilisée dans le code existe', () => {
-    const missing = [];
+    const missing: string[] = [];
     for (const file of sourceFiles(path.join(root, 'src'))) {
       const source = fs.readFileSync(file, 'utf8');
       for (const [, key] of source.matchAll(/\bt\(\s*'([a-zA-Z][\w.-]*)'/g)) {
@@ -51,7 +51,7 @@ describe('dictionnaires', () => {
   test('clés construites dans le code (erreurs du service, icônes)', async () => {
     for (const code of ['signin', 'blocked', 'identity-used', 'last-identity', 'conflict', 'size', 'quota'])
       assert.ok(`cloud.error.${code}` in en, code);
-    const { ICONS } = await import('../src/shared/cv/icons.js');
+    const { ICONS } = await import('../src/shared/cv/icons');
     for (const [value, icon] of Object.entries(ICONS))
       if (icon.kind !== 'logo') assert.ok(`icon.${value}` in en, value);
   });
@@ -64,6 +64,7 @@ describe('traduction', () => {
       .find((key) => key.endsWith('.one'))
       ?.slice(0, -4);
     assert.ok(plural, 'au moins un pluriel');
+    if (!plural) return;
     assert.equal(t(plural, { count: 1 }, 'en'), t(`${plural}.one`, { count: 1 }, 'en'));
     assert.equal(t(plural, { count: 2 }, 'en'), t(`${plural}.other`, { count: 2 }, 'en'));
     // En français, 0 et 1 sont au singulier.
@@ -103,11 +104,11 @@ describe('langue enregistrée', () => {
 });
 
 describe('textes fixes du CV', () => {
-  const sample = (name) => JSON.parse(fs.readFileSync(path.join(root, 'src', 'shared', 'cv', name), 'utf8'));
+  const sample = (name: string) => JSON.parse(fs.readFileSync(path.join(root, 'src', 'shared', 'cv', name), 'utf8'));
 
   test('les mêmes textes en anglais et en français', () => {
     assert.deepEqual(Object.keys(CV_TEXTS.fr).sort(), Object.keys(CV_TEXTS.en).sort());
-    for (const key of Object.keys(CV_TEXTS.en))
+    for (const key of Object.keys(CV_TEXTS.en) as (keyof typeof CV_TEXTS.en)[])
       assert.deepEqual(varsOf(CV_TEXTS.fr[key]), varsOf(CV_TEXTS.en[key]), key);
   });
 
@@ -133,7 +134,7 @@ describe('textes fixes du CV', () => {
   });
 
   test('les deux CV d’exemple ont la même structure', () => {
-    const shape = (node) =>
+    const shape = (node: unknown): unknown =>
       Array.isArray(node)
         ? node.map(shape)
         : node && typeof node === 'object'

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 
-import { renamedAppRepo, slugify, suggestTag, validateCvTag } from '../src/shared/github-tags.js';
+import { renamedAppRepo, slugify, suggestTag, validateCvTag } from '../src/shared/github-tags';
 
 describe('slugify', () => {
   it('removes accents and punctuation', () => {

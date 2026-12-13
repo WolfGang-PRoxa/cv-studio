@@ -1,11 +1,19 @@
-import { getLocale, t } from '../i18n.js';
+import { getLocale, t } from '../i18n';
 // Bibliothèque d'icônes du CV.
 // - kind "stroke" : icône au trait (24×24), couleur héritée du texte.
 // - kind "fill"   : icône pleine (24×24), couleur héritée du texte.
 // - kind "logo"   : logo en couleurs, SVG complet.
 // Les logos d'IntelliJ IDEA et de GIMP proviennent de Simple Icons (licence CC0).
 
-export const ICONS = {
+/** Icône de la bibliothèque : `body` pour les icônes au trait ou pleines, `svg` complet pour les logos. */
+export interface CvIcon {
+  label: string;
+  kind: 'stroke' | 'fill' | 'logo';
+  body?: string;
+  svg?: string;
+}
+
+export const ICONS: Record<string, CvIcon> = {
   phone: {
     label: 'Téléphone',
     kind: 'stroke',
@@ -189,7 +197,11 @@ export const ICONS = {
 };
 
 /** Liste des icônes proposées dans l'éditeur, triées par libellé. */
-export function iconChoices({ logos = true } = {}) {
+export function iconChoices({ logos = true }: { logos?: boolean } = {}): {
+  value: string;
+  label: string;
+  kind: CvIcon['kind'];
+}[] {
   return Object.entries(ICONS)
     .filter(([, icon]) => logos || icon.kind !== 'logo')
     .map(([value, icon]) => ({ value, label: icon.kind === 'logo' ? icon.label : t(`icon.${value}`), kind: icon.kind }))
@@ -200,14 +212,24 @@ export function iconChoices({ logos = true } = {}) {
  * Renvoie le SVG d'une icône.
  * `name` est soit le nom d'une icône de la bibliothèque, soit un SVG personnalisé (« <svg… »).
  */
-export function iconSvg(name, { strokeWidth = 2, className = '', ariaHidden = false } = {}) {
+export function iconSvg(
+  name: unknown,
+  {
+    strokeWidth = 2,
+    className = '',
+    ariaHidden = false,
+  }: { strokeWidth?: number; className?: string; ariaHidden?: boolean } = {},
+): string {
   const extraAttrs = (className ? ` class="${className}"` : '') + (ariaHidden ? ' aria-hidden="true"' : '');
   if (typeof name === 'string' && name.trim().startsWith('<svg')) {
     return extraAttrs ? name.trim().replace(/^<svg/, `<svg${extraAttrs}`) : name.trim();
   }
-  const icon = ICONS[name];
+  const icon = typeof name === 'string' ? ICONS[name] : undefined;
   if (!icon) return '';
-  if (icon.kind === 'logo') return extraAttrs ? icon.svg.replace(/^<svg/, `<svg${extraAttrs}`) : icon.svg;
+  if (icon.kind === 'logo') {
+    const svg = icon.svg ?? '';
+    return extraAttrs ? svg.replace(/^<svg/, `<svg${extraAttrs}`) : svg;
+  }
   if (icon.kind === 'fill') return `<svg${extraAttrs} viewBox="0 0 24 24">${icon.body}</svg>`;
   return `<svg${extraAttrs} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${icon.body}</svg>`;
 }

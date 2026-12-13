@@ -3,7 +3,7 @@
 // - **texte** produit du gras.
 // - Un retour à la ligne produit un saut de ligne (<br>).
 
-export function escapeHtml(value) {
+export function escapeHtml(value: unknown): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -14,19 +14,19 @@ export function escapeHtml(value) {
 export const escapeAttr = escapeHtml;
 
 /** Texte enrichi : gras (**…**) et retours à la ligne. */
-export function rich(value) {
+export function rich(value: unknown): string {
   return escapeHtml(value)
     .replace(/\*\*(.+?)\*\*/gs, '<strong>$1</strong>')
     .replace(/\r?\n/g, '<br>');
 }
 
 /** Texte brut sur une ligne (les retours à la ligne deviennent des espaces). */
-export function plain(value) {
+export function plain(value: unknown): string {
   return escapeHtml(String(value ?? '').replace(/\s*\r?\n\s*/g, ' '));
 }
 
 /** Version texte (sans balisage) pour les libellés d'accessibilité et l'éditeur. */
-export function textOnly(value) {
+export function textOnly(value: unknown): string {
   return String(value ?? '')
     .replace(/\*\*(.+?)\*\*/gs, '$1')
     .replace(/\s*\r?\n\s*/g, ' ')

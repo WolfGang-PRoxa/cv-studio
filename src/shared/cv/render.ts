@@ -2,11 +2,45 @@
 // Le résultat est une page autonome (styles et script intégrés), identique en
 // structure au CV d'origine écrit à la main.
 
-import { iconSvg } from './icons.js';
-import { escapeAttr, escapeHtml, plain, rich, textOnly } from './markup.js';
-import { normalizeCv } from './schema.js';
-import { clone } from './ids.js';
-import { cvText, cvTextLanguage, runtimeTexts } from './cv-text.js';
+import { iconSvg } from './icons';
+import { escapeAttr, escapeHtml, plain, rich, textOnly } from './markup';
+import { normalizeCv } from './schema';
+import { clone } from './ids';
+import { cvText, cvTextLanguage, runtimeTexts, type CvTextKey } from './cv-text';
+
+/** Nœud quelconque du CV parcouru par le masquage. */
+type SchemaNode = SchemaValue;
+import type { Cv, CvBlock, CvContact, CvObject, SchemaValue, ZoneKey } from './types';
+
+/** Réglages de l'aperçu dans l'application (absents pour un CV exporté). */
+export interface PreviewOptions {
+  theme?: 'light' | 'dark' | null;
+  initialScroll?: number;
+  focusId?: string | null;
+  scrollToFocus?: boolean;
+  selectMode?: boolean;
+  instant?: boolean;
+}
+
+export interface RenderOptions {
+  /** Identifiants des éléments à masquer. */
+  hidden?: Iterable<string>;
+  /** Feuille de style du modèle. */
+  css?: string;
+  /** Script du modèle. */
+  runtime?: string;
+  preview?: PreviewOptions | null;
+  /** Désactive les animations d'entrée (export PDF). */
+  instant?: boolean;
+}
+
+interface RenderContext {
+  preview: PreviewOptions | null;
+  lang: string;
+  text: (key: CvTextKey, vars?: Record<string, string | number>) => string;
+  instant: boolean;
+  mark: (id: string | undefined) => string;
+}
 
 /* ------------------------------------------------------------------ */
 /* Masquage                                                           */
@@ -16,11 +50,11 @@ import { cvText, cvTextLanguage, runtimeTexts } from './cv-text.js';
  * Renvoie une copie du CV sans les éléments masqués.
  * Une fenêtre détaillée masquée est simplement désactivée.
  */
-export function pruneHidden(cv, hiddenIds = []) {
-  const hidden = hiddenIds instanceof Set ? hiddenIds : new Set(hiddenIds);
+export function pruneHidden(cv: Cv, hiddenIds: Iterable<string> = []): Cv {
+  const hidden: Set<string> = hiddenIds instanceof Set ? hiddenIds : new Set(hiddenIds);
   const copy = clone(cv);
   if (!hidden.size) return copy;
-  const visit = (node) => {
+  const visit = (node: SchemaNode): void => {
     if (Array.isArray(node)) {
       for (let i = node.length - 1; i >= 0; i -= 1) {
         const item = node[i];
@@ -31,7 +65,7 @@ export function pruneHidden(cv, hiddenIds = []) {
     }
     if (!node || typeof node !== 'object') return;
     for (const [key, value] of Object.entries(node)) {
-      if (value && typeof value === 'object' && !Array.isArray(value) && hidden.has(value.id)) {
+      if (value && typeof value === 'object' && !Array.isArray(value) && hidden.has((value as CvObject).id ?? '')) {
         if (key === 'detail') node.detail = { ...value, enabled: false };
         else if (key !== 'hero') delete node[key];
       } else {
@@ -47,7 +81,7 @@ export function pruneHidden(cv, hiddenIds = []) {
 /* Outils de rendu                                                    */
 /* ------------------------------------------------------------------ */
 
-function createContext(options) {
+function createContext(options: { preview?: PreviewOptions | null; instant?: boolean; lang: string }): RenderContext {
   const preview = options.preview || null;
   return {
     preview,
@@ -60,9 +94,9 @@ function createContext(options) {
   };
 }
 
-const join = (parts) => parts.filter(Boolean).join('\n');
+const join = (parts: (string | null | undefined | false)[]): string => parts.filter(Boolean).join('\n');
 
-function revealAttr(block, cv) {
+function revealAttr(block: CvObject, cv: Cv): string {
   const value = block.animation && block.animation !== 'inherit' ? block.animation : cv.animations.reveal;
   return value && value !== 'fade-up' ? ` data-reveal="${escapeAttr(value)}"` : '';
 }
@@ -71,7 +105,7 @@ function revealAttr(block, cv) {
 /* En-tête                                                            */
 /* ------------------------------------------------------------------ */
 
-function renderContact(contact, ctx) {
+function renderContact(contact: CvContact, ctx: RenderContext): string {
   const icon = `<span class="contact-icon" aria-hidden="true">${iconSvg(contact.icon, { strokeWidth: 2 })}</span>`;
   const value = plain(contact.value);
   const mark = ctx.mark(contact.id);
@@ -110,7 +144,7 @@ function renderContact(contact, ctx) {
   }
 }
 
-function renderHero(cv, ctx) {
+function renderHero(cv: Cv, ctx: RenderContext): string {
   const hero = cv.hero;
   const contacts = hero.contacts || [];
   const photo = hero.photo
@@ -128,7 +162,7 @@ function renderHero(cv, ctx) {
         ${
           contacts.length
             ? `<nav class="contact-grid" aria-label="${escapeAttr(ctx.text('contactDetails'))}">
-          ${contacts.map((c) => renderContact(c, ctx)).join('\n          ')}
+          ${contacts.map((c: CvContact) => renderContact(c, ctx)).join('\n          ')}
         </nav>`
             : ''
         }
@@ -139,13 +173,13 @@ function renderHero(cv, ctx) {
 /* Composants                                                         */
 /* ------------------------------------------------------------------ */
 
-function renderSummaryComponent(component, ctx) {
+function renderSummaryComponent(component: CvObject, ctx: RenderContext): string {
   const mark = ctx.mark(component.id);
   switch (component.type) {
     case 'bullets': {
-      const hasLead = (component.items || []).some((item) => item.lead);
+      const hasLead = (component.items || []).some((item: CvObject) => item.lead);
       return `<ul class="plain-list${hasLead ? ' interests-list' : ''}"${mark}>
-              ${(component.items || []).map((item) => `<li${ctx.mark(item.id)}>${item.lead ? `<strong>${plain(item.lead)}</strong> ` : ''}${rich(item.text)}</li>`).join('\n              ')}
+              ${(component.items || []).map((item: CvObject) => `<li${ctx.mark(item.id)}>${item.lead ? `<strong>${plain(item.lead)}</strong> ` : ''}${rich(item.text)}</li>`).join('\n              ')}
             </ul>`;
     }
     case 'subheading':
@@ -155,12 +189,12 @@ function renderSummaryComponent(component, ctx) {
     case 'keyvalues':
       return (component.items || [])
         .map(
-          (item) =>
+          (item: CvObject) =>
             `<div class="language-line"${ctx.mark(item.id)}><strong>${plain(item.key)}</strong><span>${plain(item.value)}</span></div>`,
         )
         .join('\n            ');
     case 'tags':
-      return `<div class="software"${mark}>${(component.items || []).map((item) => `<span${ctx.mark(item.id)}>${plain(item.text)}</span>`).join('')}</div>`;
+      return `<div class="software"${mark}>${(component.items || []).map((item: CvObject) => `<span${ctx.mark(item.id)}>${plain(item.text)}</span>`).join('')}</div>`;
     case 'paragraph':
       return `<p class="panel-text"${mark}>${rich(component.text)}</p>`;
     case 'image':
@@ -172,24 +206,24 @@ function renderSummaryComponent(component, ctx) {
   }
 }
 
-function renderPills(items, ctx) {
+function renderPills(items: CvObject[] | undefined, ctx: RenderContext): string {
   if (!items?.length) return '';
-  return `<div class="interest-pills">${items.map((item) => `<span${ctx.mark(item.id)}>${plain(item.text)}</span>`).join('')}</div>`;
+  return `<div class="interest-pills">${items.map((item: CvObject) => `<span${ctx.mark(item.id)}>${plain(item.text)}</span>`).join('')}</div>`;
 }
 
-function renderDetailComponent(component, ctx) {
+function renderDetailComponent(component: CvObject, ctx: RenderContext): string {
   const mark = ctx.mark(component.id);
   switch (component.type) {
     case 'bullets':
-      return `<ul class="plain-list${(component.items || []).some((i) => i.lead) ? ' interests-list' : ''}"${mark}>
-        ${(component.items || []).map((item) => `<li${ctx.mark(item.id)}>${item.lead ? `<strong>${plain(item.lead)}</strong> ` : ''}${rich(item.text)}</li>`).join('\n        ')}
+      return `<ul class="plain-list${(component.items || []).some((i: CvObject) => i.lead) ? ' interests-list' : ''}"${mark}>
+        ${(component.items || []).map((item: CvObject) => `<li${ctx.mark(item.id)}>${item.lead ? `<strong>${plain(item.lead)}</strong> ` : ''}${rich(item.text)}</li>`).join('\n        ')}
       </ul>`;
     case 'keyvalues':
       return `<div class="language-detail"${mark}>
-        ${(component.items || []).map((item) => `<div class="language-detail-item"${ctx.mark(item.id)}><strong>${plain(item.key)}</strong><span>${plain(item.value)}</span></div>`).join('\n        ')}
+        ${(component.items || []).map((item: CvObject) => `<div class="language-detail-item"${ctx.mark(item.id)}><strong>${plain(item.key)}</strong><span>${plain(item.value)}</span></div>`).join('\n        ')}
       </div>`;
     case 'tags':
-      return `<div class="interest-pills"${mark}>${(component.items || []).map((item) => `<span${ctx.mark(item.id)}>${plain(item.text)}</span>`).join('')}</div>`;
+      return `<div class="interest-pills"${mark}>${(component.items || []).map((item: CvObject) => `<span${ctx.mark(item.id)}>${plain(item.text)}</span>`).join('')}</div>`;
     case 'paragraph':
       return `<p class="detail-paragraph"${mark}>${rich(component.text)}</p>`;
     case 'note':
@@ -214,7 +248,7 @@ function renderDetailComponent(component, ctx) {
       return `<div class="detail-projects"${mark}>
         ${(component.items || [])
           .map(
-            (project) => `<article class="detail-project"${ctx.mark(project.id)}>
+            (project: CvObject) => `<article class="detail-project"${ctx.mark(project.id)}>
           <div class="project-top">
             <span class="project-mark${project.accent === 'violet' ? ' project-mark--undercover' : ''}" aria-hidden="true">
               ${iconSvg(project.icon, { strokeWidth: 1.75 })}
@@ -222,7 +256,7 @@ function renderDetailComponent(component, ctx) {
             <div>${project.kind ? `<span class="project-kind">${plain(project.kind)}</span>` : ''}<h3 class="project-title">${plain(project.title)}</h3></div>
           </div>
           ${project.text ? `<p>${rich(project.text)}</p>` : ''}
-          ${project.tags?.length ? `<div class="project-tags">${project.tags.map((tag) => `<span${ctx.mark(tag.id)}>${plain(tag.text)}</span>`).join('')}</div>` : ''}
+          ${project.tags?.length ? `<div class="project-tags">${project.tags.map((tag: CvObject) => `<span${ctx.mark(tag.id)}>${plain(tag.text)}</span>`).join('')}</div>` : ''}
           ${project.url ? `<a class="project-link" href="${escapeAttr(project.url)}" target="_blank" rel="noopener noreferrer">${plain(project.linkLabel || ctx.text('viewProject'))} ${iconSvg('arrow-up-right', { strokeWidth: 2 })}</a>` : ''}
         </article>`,
           )
@@ -232,7 +266,7 @@ function renderDetailComponent(component, ctx) {
       return `<div class="software-grid"${mark}>
         ${(component.items || [])
           .map(
-            (tile) => `<article class="software-tile"${ctx.mark(tile.id)}>
+            (tile: CvObject) => `<article class="software-tile"${ctx.mark(tile.id)}>
           <span class="software-logo" aria-hidden="true">
             ${iconSvg(tile.logo, { strokeWidth: 1.8 })}
           </span>
@@ -245,19 +279,19 @@ function renderDetailComponent(component, ctx) {
       return `<div class="skills-detail-grid"${mark}>
         ${(component.items || [])
           .map(
-            (panel) => `<section class="detail-info-panel"${ctx.mark(panel.id)}>
+            (panel: CvObject) => `<section class="detail-info-panel"${ctx.mark(panel.id)}>
           <h3>${iconSvg(panel.icon, { strokeWidth: 1.9 })}${plain(panel.title)}</h3>
           ${
             panel.chips?.length
               ? `<div class="skill-chip-list">
-            ${panel.chips.map((chip) => `<span class="skill-chip"${ctx.mark(chip.id)}>${plain(chip.text)}</span>`).join('')}
+            ${panel.chips.map((chip: CvObject) => `<span class="skill-chip"${ctx.mark(chip.id)}>${plain(chip.text)}</span>`).join('')}
           </div>`
               : ''
           }
           ${
             panel.lines?.length
               ? `<div class="language-detail">
-            ${panel.lines.map((line) => `<div class="language-detail-item"${ctx.mark(line.id)}><strong>${plain(line.key)}</strong><span>${plain(line.value)}</span></div>`).join('\n            ')}
+            ${panel.lines.map((line: CvObject) => `<div class="language-detail-item"${ctx.mark(line.id)}><strong>${plain(line.key)}</strong><span>${plain(line.value)}</span></div>`).join('\n            ')}
           </div>`
               : ''
           }
@@ -271,7 +305,7 @@ function renderDetailComponent(component, ctx) {
         ${(component.items || [])
           .map(
             (
-              card,
+              card: CvObject,
             ) => `<article class="interest-detail-card${card.wide ? ' interest-detail-card--wide' : ''}"${ctx.mark(card.id)}>
           <span class="interest-icon" aria-hidden="true">${iconSvg(card.icon, { strokeWidth: 1.8 })}</span>
           <h3>${plain(card.title)}</h3>
@@ -279,7 +313,7 @@ function renderDetailComponent(component, ctx) {
           ${
             card.timeline?.length
               ? `<ol class="interest-timeline">
-            ${card.timeline.map((step) => `<li${ctx.mark(step.id)}><span class="interest-years">${plain(step.period)}</span><strong>${plain(step.label)}</strong></li>`).join('\n            ')}
+            ${card.timeline.map((step: CvObject) => `<li${ctx.mark(step.id)}><span class="interest-years">${plain(step.period)}</span><strong>${plain(step.label)}</strong></li>`).join('\n            ')}
           </ol>`
               : ''
           }
@@ -289,7 +323,7 @@ function renderDetailComponent(component, ctx) {
               ? `<div class="volunteer-list">
             ${card.entries
               .map(
-                (entry) => `<div class="volunteer-item"${ctx.mark(entry.id)}>
+                (entry: CvObject) => `<div class="volunteer-item"${ctx.mark(entry.id)}>
               <div class="volunteer-head"><strong>${plain(entry.title)}</strong>${entry.badge ? `<span class="volunteer-badge">${plain(entry.badge)}</span>` : ''}</div>
               ${entry.text ? `<p>${rich(entry.text)}</p>` : ''}
               ${renderPills(entry.pills, ctx)}
@@ -312,17 +346,17 @@ function renderDetailComponent(component, ctx) {
 /* Blocs                                                              */
 /* ------------------------------------------------------------------ */
 
-function hasDetail(block) {
+function hasDetail(block: CvObject): boolean {
   return Boolean(block.detail && block.detail.enabled !== false && block.detail.components?.length);
 }
 
-function interactiveAttrs(block, labelText, ctx) {
+function interactiveAttrs(block: CvObject, labelText: string, ctx: RenderContext): string {
   if (!hasDetail(block)) return '';
   const title = textOnly(block.detail.title || labelText);
   return ` role="button" tabindex="0" aria-haspopup="dialog" aria-controls="detail-modal" aria-expanded="false" aria-label="${escapeAttr(ctx.text('openDetail', { title }))}" data-detail="${escapeAttr(block.id)}"`;
 }
 
-function renderBlock(block, cv, ctx) {
+function renderBlock(block: CvBlock, cv: Cv, ctx: RenderContext): string {
   const mark = ctx.mark(block.id);
   const reveal = revealAttr(block, cv);
   const interactive = hasDetail(block);
@@ -338,12 +372,12 @@ function renderBlock(block, cv, ctx) {
             <div class="timeline">
               ${(block.items || [])
                 .map(
-                  (item) => `<article class="timeline-item"${ctx.mark(item.id)}>
+                  (item: CvObject) => `<article class="timeline-item"${ctx.mark(item.id)}>
                 <div class="date">${rich(item.date)}</div>
                 <div class="item-body">
                   <h3 class="item-title">${plain(item.title)}</h3>
                   ${item.meta ? `<p class="item-meta">${plain(item.meta)}</p>` : ''}
-                  ${item.details?.length ? `<div class="item-extra">${item.details.map((d) => `<p${ctx.mark(d.id)}>${rich(d.text)}</p>`).join('')}</div>` : ''}
+                  ${item.details?.length ? `<div class="item-extra">${item.details.map((d: CvObject) => `<p${ctx.mark(d.id)}>${rich(d.text)}</p>`).join('')}</div>` : ''}
                 </div>
               </article>`,
                 )
@@ -354,7 +388,7 @@ function renderBlock(block, cv, ctx) {
       return `<section class="side-panel reveal${interactive ? ' interactive-box' : ''}"${reveal}${interactiveAttrs(block, block.title, ctx)} aria-labelledby="${block.id}-title"${mark}>
             <h2 class="section-heading" id="${block.id}-title"><span class="heading-mark"></span>${plain(block.title)}</h2>
             ${(block.components || [])
-              .map((c) => renderSummaryComponent(c, ctx))
+              .map((c: CvObject) => renderSummaryComponent(c, ctx))
               .filter(Boolean)
               .join('\n            ')}
           </section>`;
@@ -381,15 +415,15 @@ function renderBlock(block, cv, ctx) {
   }
 }
 
-function renderZone(cv, zone, ctx) {
-  return (cv.zones[zone] || []).map((block) => renderBlock(block, cv, ctx)).filter(Boolean);
+function renderZone(cv: Cv, zone: ZoneKey, ctx: RenderContext): string[] {
+  return (cv.zones[zone] || []).map((block: CvBlock) => renderBlock(block, cv, ctx)).filter(Boolean);
 }
 
-function renderTopZone(cv, ctx) {
+function renderTopZone(cv: Cv, ctx: RenderContext): string {
   // Les bandeaux gardent leur placement d'origine ; les autres blocs sont alignés
   // sur les marges de la carte.
-  const parts = [];
-  let group = [];
+  const parts: string[] = [];
+  let group: string[] = [];
   const flush = () => {
     if (group.length) parts.push(`<div class="zone-top">\n${group.join('\n')}\n</div>`);
     group = [];
@@ -406,14 +440,14 @@ function renderTopZone(cv, ctx) {
   return parts.join('\n');
 }
 
-function renderTemplates(cv, ctx) {
+function renderTemplates(cv: Cv, ctx: RenderContext): string {
   const blocks = [...cv.zones.top, ...cv.zones.main, ...cv.zones.side].filter(hasDetail);
   return blocks
-    .map((block) => {
+    .map((block: CvObject) => {
       const detail = block.detail;
       return `<template id="detail-${escapeAttr(block.id)}" data-kicker="${escapeAttr(detail.kicker || '')}" data-title="${escapeAttr(detail.title || '')}" data-subtitle="${escapeAttr(detail.subtitle || '')}">
       ${(detail.components || [])
-        .map((c) => renderDetailComponent(c, ctx))
+        .map((c: CvObject) => renderDetailComponent(c, ctx))
         .filter(Boolean)
         .join('\n      ')}
     </template>`;
@@ -421,7 +455,7 @@ function renderTemplates(cv, ctx) {
     .join('\n\n    ');
 }
 
-const modal = (ctx) => `<div class="detail-overlay" id="detail-modal" aria-hidden="true">
+const modal = (ctx: RenderContext): string => `<div class="detail-overlay" id="detail-modal" aria-hidden="true">
       <section class="detail-dialog" role="dialog" aria-modal="true" aria-labelledby="detail-title" aria-describedby="detail-subtitle" tabindex="-1">
         <header class="detail-header">
           <div class="detail-heading-copy">
@@ -443,7 +477,7 @@ const modal = (ctx) => `<div class="detail-overlay" id="detail-modal" aria-hidde
       </section>
     </div>`;
 
-function renderRail(cv, ctx) {
+function renderRail(cv: Cv, ctx: RenderContext): string {
   const { download, theme } = cv.actions;
   if (!download && !theme) return '';
   return `<aside class="action-rail" aria-label="${escapeAttr(ctx.text('actions'))}">
@@ -467,10 +501,10 @@ function renderRail(cv, ctx) {
       </aside>`;
 }
 
-function htmlAttributes(cv, ctx) {
+function htmlAttributes(cv: Cv, ctx: RenderContext): string {
   const a = cv.animations;
   const attrs = [`lang="${escapeAttr(cv.document.lang || 'fr')}"`];
-  const data = {
+  const data: Record<string, string | number | null | undefined> = {
     reveal: a.reveal,
     'reveal-stagger': a.revealStagger,
     tilt: a.tilt ? null : 'off',
@@ -490,7 +524,7 @@ function htmlAttributes(cv, ctx) {
   for (const [key, value] of Object.entries(data)) {
     if (value !== null && value !== undefined && value !== '') attrs.push(`data-${key}="${escapeAttr(value)}"`);
   }
-  const classes = [];
+  const classes: string[] = [];
   if (ctx.preview) classes.push('cv-preview');
   if (ctx.instant) classes.push('cv-instant');
   if (ctx.preview?.selectMode) classes.push('cv-preview-select');
@@ -503,15 +537,12 @@ function htmlAttributes(cv, ctx) {
 
 /**
  * Produit la page HTML complète d'un CV.
- * @param {object} cvInput   Données du CV (base ou instantané d'un CV généré).
- * @param {object} options
- * @param {string[]} [options.hidden]  Identifiants des éléments à masquer.
- * @param {string} options.css         Feuille de style du modèle.
- * @param {string} options.runtime     Script du modèle.
- * @param {object} [options.preview]   Réglages de l'aperçu dans l'application.
- * @param {boolean} [options.instant]  Désactive les animations d'entrée (export PDF).
+ * `cvInput` : données du CV (base ou instantané d'un CV généré).
  */
-export function renderCvHtml(cvInput, { hidden = [], css = '', runtime = '', preview = null, instant = false } = {}) {
+export function renderCvHtml(
+  cvInput: Partial<Cv>,
+  { hidden = [], css = '', runtime = '', preview = null, instant = false }: RenderOptions = {},
+): string {
   const cv = pruneHidden(normalizeCv(cvInput), hidden);
   const ctx = createContext({ preview, instant, lang: cv.document.lang });
   const anyDetail = [...cv.zones.top, ...cv.zones.main, ...cv.zones.side].some(hasDetail);

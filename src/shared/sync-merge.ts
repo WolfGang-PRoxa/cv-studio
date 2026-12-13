@@ -20,15 +20,29 @@
  *   'conflict'      modifié des deux côtés depuis la dernière synchronisation.
  * Une modification l'emporte toujours sur une suppression : rien n'est perdu.
  */
-export function planSync({ local = {}, remote = {}, synced = {}, pristine = [] }) {
+export type SyncAction = 'push' | 'pull' | 'delete-remote' | 'delete-local' | 'conflict';
+/** Empreinte du contenu de chaque élément, par clé (absente : élément inexistant). */
+export type Fingerprints = Record<string, string | undefined>;
+
+export function planSync({
+  local = {},
+  remote = {},
+  synced = {},
+  pristine = [],
+}: {
+  local?: Fingerprints;
+  remote?: Fingerprints;
+  synced?: Fingerprints;
+  pristine?: string[];
+}): Record<string, SyncAction> {
   const keys = new Set([...Object.keys(local), ...Object.keys(remote), ...Object.keys(synced)]);
   const untouched = new Set(pristine);
-  const plan = {};
+  const plan: Record<string, SyncAction> = {};
   for (const key of keys) {
     const l = local[key];
     const r = remote[key];
     const s = synced[key];
-    let action;
+    let action: SyncAction | null;
     if (l === r) action = null;
     else if (untouched.has(key) && r !== undefined) action = 'pull';
     else if (l === s) action = r === undefined ? 'delete-local' : 'pull';

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 
 import {
   canRemove,
@@ -9,7 +9,7 @@ import {
   normalizeArgs,
   normalizePath,
   plannedAction,
-} from '../src/main/shortcut-rules.js';
+} from '../src/main/shortcut-rules';
 
 const app = { target: 'C:\\Users\\r\\AppData\\Local\\Programs\\cv-studio\\CV Studio.exe', args: '' };
 const dev = { target: 'C:\\cv\\node_modules\\electron\\dist\\electron.exe', args: '"C:\\cv"' };

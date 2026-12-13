@@ -2,6 +2,9 @@
 // Ils suivent la langue du CV lui-même (`document.lang`), pas celle de l'application :
 // un CV en anglais fait dans une interface en français reste entièrement en anglais.
 
+export type CvTextKey = keyof (typeof TEXTS)['en'];
+type CvTextLanguage = 'en' | 'fr';
+
 const TEXTS = {
   en: {
     actions: 'Page actions',
@@ -62,7 +65,7 @@ const TEXTS = {
 };
 
 /** Textes dont le script de la page a besoin une fois la page ouverte. */
-export const RUNTIME_KEYS = [
+export const RUNTIME_KEYS: CvTextKey[] = [
   'copied',
   'copiedToClipboard',
   'copyFailed',
@@ -73,21 +76,21 @@ export const RUNTIME_KEYS = [
   'switchToLight',
 ];
 
-export const CV_TEXT_LANGUAGES = Object.keys(TEXTS);
+export const CV_TEXT_LANGUAGES = Object.keys(TEXTS) as CvTextLanguage[];
 
 /** Langue des textes fixes pour l'étiquette de langue d'un CV (`fr`, `fr-CA`, `en`…) : français ou anglais. */
-export function cvTextLanguage(lang) {
+export function cvTextLanguage(lang: unknown): CvTextLanguage {
   return /^fr\b/i.test(String(lang || '')) ? 'fr' : 'en';
 }
 
 /** Texte fixe d'un CV, avec `{nom}` remplacé par `vars.nom`. */
-export function cvText(lang, key, vars = {}) {
-  const text = TEXTS[cvTextLanguage(lang)][key] ?? TEXTS.en[key] ?? key;
+export function cvText(lang: unknown, key: CvTextKey, vars: Record<string, string | number> = {}): string {
+  const text: string = TEXTS[cvTextLanguage(lang)][key] ?? TEXTS.en[key] ?? key;
   return text.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match));
 }
 
 /** Textes du script de la page, pour le bloc JSON intégré à la page. */
-export function runtimeTexts(lang) {
+export function runtimeTexts(lang: unknown): Record<string, string> {
   return Object.fromEntries(RUNTIME_KEYS.map((key) => [key, cvText(lang, key)]));
 }
 

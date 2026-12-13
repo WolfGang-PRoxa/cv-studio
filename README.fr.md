@@ -110,8 +110,9 @@ npm start          # construit l'application dans out/ et la lance telle qu'elle
 npm run build      # construit processus principal, préchargement et interface dans out/ (electron-vite)
 npm run format     # met en forme tout le code avec Prettier
 npm run lint       # analyse le code avec ESLint
-npm run check      # Prettier (vérification), ESLint, puis scripts/check.mjs : syntaxe, identifiants, rendu, masquage
-npm test           # tests unitaires (node --test, dossier test/)
+npm run check      # Prettier (vérification) et ESLint
+npm run typecheck  # TypeScript, sans construire
+npm test           # tests unitaires (vitest, dossier test/) : rendu, identifiants, masquage, synchro, langues…
 npm run test:layout  # tests de mise en page dans la vraie fenêtre, de 960 à 2560 px (Linux sans écran : xvfb-run -a)
 npm run dist       # construit l'installeur dans dist/ sans le publier
 ```
@@ -182,10 +183,10 @@ src/
     github.js           Publication des CV en releases GitHub
     sync.js             Synchronisation entre postes (compte ou dossier)
     sync-service.js     Client du service de synchronisation et connexion par le navigateur (testé)
-    sync-crypto.js      Chiffrement des données synchronisées (vérifié par check.mjs)
+    sync-crypto.js      Chiffrement des données synchronisées (vérifié par les tests)
     window-bounds.js    Taille et position de la fenêtre au lancement
     shortcuts.js        Raccourcis Bureau et menu Démarrer
-    shortcut-rules.js   Détection d'un raccourci existant (vérifiée par check.mjs et les tests)
+    shortcut-rules.js   Détection d'un raccourci existant (vérifiée par les tests)
     preload.cjs         Pont sécurisé vers l'interface
   renderer/             Interface de l'application
     app.js              Navigation entre les vues
@@ -196,7 +197,7 @@ src/
   shared/i18n.js       Langue de l'interface : t(), pluriels, dates (testé)
   shared/github-tags.js Règles des tags de releases de CV
   shared/report.js      Issue GitHub préremplie de « Signaler un problème » (testé)
-  shared/sync-merge.js  Fusion à trois versions de la synchronisation (vérifiée par check.mjs et les tests)
+  shared/sync-merge.js  Fusion à trois versions de la synchronisation (vérifiée par les tests)
   shared/cv/            Moteur de CV, commun à l'interface et aux exports
     schema.js           Types de blocs et de composants, champs éditables
     render.js           Génération du HTML d'un CV
@@ -205,10 +206,9 @@ src/
     sample-cv.json      CV d'exemple fictif livré avec l'application (français ; sample-cv.en.json en anglais)
     template/           Feuille de style et script intégrés à chaque CV
 cloudflare/             Service de synchronisation cv.romainpiau.dev (Worker Cloudflare, voir son README)
-scripts/check.mjs       Vérifications automatiques
 scripts/release.mjs     Publication d'une version : vérifications, puis envoi du tag vX.Y.Z
 scripts/changelog-notes.mjs  Notes de version tirées des deux journaux des modifications
-test/                   Tests unitaires (node --test)
+test/                   Tests unitaires (vitest)
 build/                  Icône de l'application
 .github/workflows/      CI (vérifications et tests à chaque push) et release (tags vX.Y.Z)
 ```

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 
-import { planSync } from '../src/shared/sync-merge.js';
+import { planSync } from '../src/shared/sync-merge';
 
 describe('planSync', () => {
   it('does nothing when both sides match', () => {

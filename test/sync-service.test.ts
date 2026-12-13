@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 
-import { createClient, ServiceError, sha256, signIn } from '../src/main/sync-service.js';
+import { createClient, ServiceError, sha256, signIn } from '../src/main/sync-service';
 
 /** Faux service : `routes['METHOD /chemin']` renvoie { status, body }. */
 function fakeFetch(routes, calls = []) {

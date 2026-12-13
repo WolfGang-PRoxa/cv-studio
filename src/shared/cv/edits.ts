@@ -6,7 +6,15 @@
 // l'instantané. Quand l'instantané est refait à partir d'une nouvelle version de la référence, les textes
 // modifiés sont appliqués de nouveau : ils ne sont jamais perdus.
 
-import { buildTree, getAtPath } from './schema.js';
+import { buildTree, getAtPath } from './schema';
+import type { Cv, CvEdits, CvObject, FieldDef, TreeNode } from './types';
+
+/** Champ de texte d'un élément : chemin (« a » ou « groupe.a »), définition, objet qui le porte. */
+export interface TextField {
+  key: string;
+  field: FieldDef;
+  owner: CvObject;
+}
 
 /** Types de champs considérés comme des textes. */
 const TEXT_TYPES = new Set(['text', 'textarea', 'rich']);
@@ -14,12 +22,11 @@ const TEXT_TYPES = new Set(['text', 'textarea', 'rich']);
 /**
  * Champs de texte modifiables d'un nœud de l'arbre (buildTree) : ceux de l'objet, et ceux de ses groupes
  * qui ne sont pas des éléments à part (sans identifiant).
- * @returns {{ key: string, field: object, owner: object }[]}  key : chemin du champ (« a » ou « groupe.a »)
  */
-export function textFieldsOf(cv, node) {
+export function textFieldsOf(cv: Cv, node: TreeNode): TextField[] {
   const target = getAtPath(cv, node.path);
-  const result = [];
-  const visit = (fields, owner, prefix) => {
+  const result: TextField[] = [];
+  const visit = (fields: FieldDef[] | undefined, owner: CvObject | undefined, prefix: string): void => {
     if (!owner || typeof owner !== 'object') return;
     for (const field of fields || []) {
       if (field.showIf && !field.showIf(owner)) continue;
@@ -37,9 +44,9 @@ export function textFieldsOf(cv, node) {
 }
 
 /** Index id → nœud de tout l'arbre. */
-function nodesById(cv) {
-  const index = new Map();
-  const walk = (nodes) =>
+function nodesById(cv: Cv): Map<string, TreeNode> {
+  const index = new Map<string, TreeNode>();
+  const walk = (nodes: TreeNode[]): void =>
     nodes.forEach((node) => {
       index.set(node.id, node);
       walk(node.children);
@@ -52,7 +59,7 @@ function nodesById(cv) {
  * Applique les textes modifiés à un instantané (modifié sur place, puis renvoyé). Un élément ou un champ
  * qui n'existe plus dans l'instantané est ignoré.
  */
-export function applyEdits(snapshot, edits) {
+export function applyEdits(snapshot: Cv, edits: CvEdits | null | undefined): Cv {
   if (!edits || typeof edits !== 'object') return snapshot;
   const nodes = nodesById(snapshot);
   for (const [id, fields] of Object.entries(edits)) {
@@ -68,9 +75,9 @@ export function applyEdits(snapshot, edits) {
 }
 
 /** Ne garde que les modifications d'éléments présents dans l'instantané, sans entrée vide. */
-export function cleanEdits(snapshot, edits) {
+export function cleanEdits(snapshot: Cv, edits: CvEdits | null | undefined): CvEdits {
   const nodes = nodesById(snapshot);
-  const result = {};
+  const result: CvEdits = {};
   for (const [id, fields] of Object.entries(edits || {})) {
     if (!nodes.has(id) || !fields || typeof fields !== 'object') continue;
     const kept = Object.fromEntries(Object.entries(fields).filter(([, value]) => typeof value === 'string'));
@@ -80,7 +87,7 @@ export function cleanEdits(snapshot, edits) {
 }
 
 /** Valeur d'un champ (« a » ou « groupe.a ») de l'élément `id` dans un CV, ou undefined. */
-export function textValue(cv, id, key) {
+export function textValue(cv: Cv, id: string, key: string): string | undefined {
   const node = nodesById(cv).get(id);
   if (!node) return undefined;
   const entry = textFieldsOf(cv, node).find((item) => item.key === key);

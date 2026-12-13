@@ -18,11 +18,12 @@
     "start": "electron-vite preview",
     "format": "prettier --write .",
     "lint": "eslint .",
-    "check": "prettier --check . && eslint . && node scripts/check.mjs",
-    "test": "node --test test/*.test.js",
+    "check": "prettier --check . && eslint .",
+    "test": "vitest run",
     "test:layout": "electron-vite build && node --test test-ui/*.test.mjs",
     "dist": "electron-vite build && electron-builder --win --publish never",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"

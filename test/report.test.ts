@@ -1,7 +1,7 @@
-import { test, describe } from 'node:test';
+import { test, describe } from 'vitest';
 import assert from 'node:assert/strict';
 
-import { fitBody, issueUrl, reportBody } from '../src/shared/report.js';
+import { fitBody, issueUrl, reportBody } from '../src/shared/report';
 
 describe('signalement', () => {
   const input = { description: 'L’export PDF échoue', version: '0.9.0', system: 'Windows 10.0.26100 (x64)' };
@@ -30,6 +30,6 @@ describe('signalement', () => {
     const url = new URL(issueUrl('WolfGang-PRoxa/cv-studio', input));
     assert.equal(url.origin + url.pathname, 'https://github.com/WolfGang-PRoxa/cv-studio/issues/new');
     assert.equal(url.searchParams.get('title'), 'Problem in CV Studio');
-    assert.match(url.searchParams.get('body'), /0\.9\.0/);
+    assert.match(url.searchParams.get('body') ?? '', /0\.9\.0/);
   });
 });
