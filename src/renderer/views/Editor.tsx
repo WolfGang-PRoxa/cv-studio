@@ -57,7 +57,7 @@ function findBlock(selection: Selection, cv: Cv): { zone: ZoneKey; index: number
 }
 
 const exists = (selection: Selection | null | undefined, cv: Cv): selection is Selection =>
-  Boolean(selection) && (selection!.kind !== 'block' || Boolean(findBlock(selection!, cv)));
+  selection != null && (selection.kind !== 'block' || Boolean(findBlock(selection, cv)));
 
 const isTextField = (el: Element | null) =>
   el instanceof HTMLTextAreaElement ||

@@ -173,49 +173,55 @@ A new app version published by the release workflow becomes “Latest” again a
 
 ```
 src/
-  main/                 Electron main process
-    main.js             Window, communication with the interface
-    storage.js          Reading and writing data
-    exporter.js         PDF, HTML, JSON exports
-    updater.js          Automatic updates (electron-updater)
-    logger.js           Error log (%APPDATA%\CV Studio\logs)
-    log-core.js         Log lines, rotation and masking of secrets (tested)
-    github.js           Publishing CVs as GitHub releases
-    sync.js             Sync between computers (account or folder)
-    sync-service.js     Sync service client and browser sign-in (tested)
-    sync-crypto.js      Encryption of synced data (checked by the tests)
-    window-bounds.js    Window size and position at launch
-    shortcuts.js        Desktop and Start menu shortcuts
-    shortcut-rules.js   Detection of an existing shortcut (checked by the tests)
-    preload.cjs         Secure bridge to the interface
-  renderer/             App interface
-    app.js              Navigation between views
+  main/                 Electron main process (TypeScript)
+    main.ts             Window, communication with the interface
+    ipc.ts              Typed IPC handlers (contract in shared/api.ts)
+    storage.ts          Reading and writing data
+    exporter.ts         PDF, HTML, JSON exports
+    updater.ts          Automatic updates (electron-updater)
+    logger.ts           Error log (%APPDATA%\CV Studio\logs)
+    log-core.ts         Log lines, rotation and masking of secrets (tested)
+    github.ts           Publishing CVs as GitHub releases
+    sync.ts             Sync between computers (account or folder)
+    sync-service.ts     Sync service client and browser sign-in (tested)
+    window-bounds.ts    Window size and position at launch
+    shortcuts.ts        Desktop and Start menu shortcuts
+    shortcut-rules.ts   Detection of an existing shortcut (checked by the tests)
+  preload/index.ts      Secure bridge to the interface (window.studio, built as CommonJS)
+  renderer/             App interface (React)
+    App.tsx             Side menu and navigation between views
     views/              My CVs, generation, editor, settings
-    components/         Preview, forms, window position frame
-    lib/                Interface utilities, shared state
+    components/         Preview, forms, window position frame, report dialog
+    ui/                 Buttons, icons, toasts, dialogs
+    lib/                Shared state of the interface, update messages
   locales/              en.json and fr.json, the interface texts (same keys, checked by tests)
-  shared/i18n.js       Interface language: t(), plurals, dates (tested)
-  shared/github-tags.js Rules for CV release tags
-  shared/report.js      Pre-filled GitHub issue for “Report a problem” (tested)
-  shared/sync-merge.js  Three-way merge for sync (checked by the tests)
+  shared/api.ts         Contract between the interface and the main process (types)
+  shared/i18n.ts        Interface language: t(), plurals, dates (tested)
+  shared/github-tags.ts Rules for CV release tags
+  shared/report.ts      Pre-filled GitHub issue for “Report a problem” (tested)
+  shared/sync-merge.ts  Three-way merge for sync (checked by the tests)
   shared/cv/            CV engine, shared by the interface and the exports
-    schema.js           Block and component types, editable fields
-    render.js           HTML generation for a CV
-    icons.js            Icon and logo library
-    cv-text.js          Fixed texts of a CV, in the CV's own language
+    types.ts            Types of a CV, its blocks and components
+    schema.ts           Block and component types, editable fields
+    render.ts           HTML generation for a CV
+    icons.ts            Icon and logo library
+    cv-text.ts          Fixed texts of a CV, in the CV's own language
     sample-cv.json      Fictional sample CV shipped with the app (French; sample-cv.en.json in English)
-    template/           Stylesheet and script embedded in each CV
+    template/           Stylesheet and script embedded in each CV (cv-runtime.ts, compiled at build time)
+electron.vite.config.ts Build of the three parts (electron-vite)
 cloudflare/             cv.romainpiau.dev sync service (Cloudflare Worker, see its README)
 scripts/release.mjs     Publishing a version: checks, then pushes the vX.Y.Z tag
 scripts/changelog-notes.mjs  Release notes taken from both changelogs
+scripts/cv-runtime-plugin.ts Compiles the CV script into standalone JavaScript (import with ?script)
 test/                   Unit tests (vitest)
+test-ui/                Tests in the real window: layout and use of each view (Playwright)
 build/                  App icon
 .github/workflows/      CI (checks and tests on every push) and release (vX.Y.Z tags)
 ```
 
 ### How the CV engine works
 
-A CV is described by data (see `sample-cv.json`): a header, then blocks spread over three zones. Each element that can be hidden has a unique id. `render.js` produces a standalone HTML page, leaving out hidden elements. The schema (`schema.js`) describes each block and component type; the editor derives its forms from it automatically, and the generator its element tree. Adding a block type therefore means declaring it in the schema and writing its rendering.
+A CV is described by data (see `sample-cv.json`): a header, then blocks spread over three zones. Each element that can be hidden has a unique id. `render.ts` produces a standalone HTML page, leaving out hidden elements. The schema (`schema.ts`) describes each block and component type; the editor derives its forms from it automatically, and the generator its element tree. Adding a block type therefore means declaring it in the schema and writing its rendering.
 
 ## License
 

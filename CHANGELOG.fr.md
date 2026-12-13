@@ -8,6 +8,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Unreleased]
 
+### Modifications
+
+- L'application est réécrite en TypeScript, avec une interface React construite par electron-vite. Elle a le même aspect et fonctionne comme avant : mêmes vues, mêmes données, mêmes paramètres, même synchronisation et mêmes mises à jour. Le code est désormais vérifié par le compilateur TypeScript, et l'interface a des tests d'utilisation pour chaque vue, lancés dans la vraie fenêtre.
+
+### Corrections
+
+- Nouveau CV : le libellé lu pour la case d'un élément (« Afficher : … ») était en français dans l'interface anglaise.
+- Le bouton Annuler des dialogues de choix était en français dans l'interface anglaise.
+
 ## [0.10.0] - 2026-12-12
 
 ### Ajouts

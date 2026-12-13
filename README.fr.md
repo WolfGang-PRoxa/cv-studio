@@ -173,49 +173,55 @@ Une nouvelle version de l'application publiée par le workflow de release redevi
 
 ```
 src/
-  main/                 Processus principal Electron
-    main.js             Fenêtre, communication avec l'interface
-    storage.js          Lecture et écriture des données
-    exporter.js         Exports PDF, HTML, JSON
-    updater.js          Mises à jour automatiques (electron-updater)
-    logger.js           Journal des erreurs (%APPDATA%\CV Studio\logs)
-    log-core.js         Lignes du journal, rotation et masquage des secrets (testé)
-    github.js           Publication des CV en releases GitHub
-    sync.js             Synchronisation entre postes (compte ou dossier)
-    sync-service.js     Client du service de synchronisation et connexion par le navigateur (testé)
-    sync-crypto.js      Chiffrement des données synchronisées (vérifié par les tests)
-    window-bounds.js    Taille et position de la fenêtre au lancement
-    shortcuts.js        Raccourcis Bureau et menu Démarrer
-    shortcut-rules.js   Détection d'un raccourci existant (vérifiée par les tests)
-    preload.cjs         Pont sécurisé vers l'interface
-  renderer/             Interface de l'application
-    app.js              Navigation entre les vues
+  main/                 Processus principal Electron (TypeScript)
+    main.ts             Fenêtre, communication avec l'interface
+    ipc.ts              Gestionnaires IPC typés (contrat dans shared/api.ts)
+    storage.ts          Lecture et écriture des données
+    exporter.ts         Exports PDF, HTML, JSON
+    updater.ts          Mises à jour automatiques (electron-updater)
+    logger.ts           Journal d'erreurs (%APPDATA%\CV Studio\logs)
+    log-core.ts         Lignes du journal, rotation et masquage des secrets (testé)
+    github.ts           Publication des CV en releases GitHub
+    sync.ts             Synchronisation entre ordinateurs (compte ou dossier)
+    sync-service.ts     Client du service de synchronisation et connexion par le navigateur (testé)
+    window-bounds.ts    Taille et position de la fenêtre au lancement
+    shortcuts.ts        Raccourcis du Bureau et du menu Démarrer
+    shortcut-rules.ts   Détection d'un raccourci existant (vérifiée par les tests)
+  preload/index.ts      Pont sécurisé vers l'interface (window.studio, construit en CommonJS)
+  renderer/             Interface de l'application (React)
+    App.tsx             Menu latéral et navigation entre les vues
     views/              Mes CV, génération, éditeur, paramètres
-    components/         Aperçu, formulaires, cadre de position de la fenêtre
-    lib/                Utilitaires d'interface, état partagé
+    components/         Aperçu, formulaires, cadre de position de la fenêtre, signalement
+    ui/                 Boutons, icônes, notifications, dialogues
+    lib/                État partagé de l'interface, messages de mise à jour
   locales/              en.json et fr.json, les textes de l'interface (mêmes clés, vérifiées par les tests)
-  shared/i18n.js       Langue de l'interface : t(), pluriels, dates (testé)
-  shared/github-tags.js Règles des tags de releases de CV
-  shared/report.js      Issue GitHub préremplie de « Signaler un problème » (testé)
-  shared/sync-merge.js  Fusion à trois versions de la synchronisation (vérifiée par les tests)
-  shared/cv/            Moteur de CV, commun à l'interface et aux exports
-    schema.js           Types de blocs et de composants, champs éditables
-    render.js           Génération du HTML d'un CV
-    icons.js            Bibliothèque d'icônes et de logos
-    cv-text.js          Textes fixes d'un CV, dans la langue du CV
+  shared/api.ts         Contrat entre l'interface et le processus principal (types)
+  shared/i18n.ts        Langue de l'interface : t(), pluriels, dates (testé)
+  shared/github-tags.ts Règles des tags des releases de CV
+  shared/report.ts      Issue GitHub préremplie pour « Signaler un problème » (testé)
+  shared/sync-merge.ts  Fusion à trois versions pour la synchronisation (vérifiée par les tests)
+  shared/cv/            Moteur des CV, partagé par l'interface et les exports
+    types.ts            Types d'un CV, de ses blocs et composants
+    schema.ts           Types de blocs et de composants, champs modifiables
+    render.ts           Génération du HTML d'un CV
+    icons.ts            Bibliothèque d'icônes et de logos
+    cv-text.ts          Textes fixes d'un CV, dans la langue du CV
     sample-cv.json      CV d'exemple fictif livré avec l'application (français ; sample-cv.en.json en anglais)
-    template/           Feuille de style et script intégrés à chaque CV
+    template/           Feuille de style et script intégrés à chaque CV (cv-runtime.ts, compilé à la construction)
+electron.vite.config.ts Construction des trois parties (electron-vite)
 cloudflare/             Service de synchronisation cv.romainpiau.dev (Worker Cloudflare, voir son README)
 scripts/release.mjs     Publication d'une version : vérifications, puis envoi du tag vX.Y.Z
-scripts/changelog-notes.mjs  Notes de version tirées des deux journaux des modifications
+scripts/changelog-notes.mjs  Notes de version tirées des deux changelogs
+scripts/cv-runtime-plugin.ts Compile le script des CV en JavaScript autonome (import avec ?script)
 test/                   Tests unitaires (vitest)
+test-ui/                Tests dans la vraie fenêtre : mise en page et utilisation de chaque vue (Playwright)
 build/                  Icône de l'application
 .github/workflows/      CI (vérifications et tests à chaque push) et release (tags vX.Y.Z)
 ```
 
 ### Fonctionnement du moteur de CV
 
-Le CV est décrit par des données (voir `sample-cv.json`) : un en-tête, puis des blocs répartis dans trois zones. Chaque élément masquable porte un identifiant unique. `render.js` produit une page HTML autonome, en retirant les éléments masqués. Le schéma (`schema.js`) décrit chaque type de bloc et de composant ; l'éditeur en déduit automatiquement ses formulaires, et le générateur son arbre d'éléments. Ajouter un type de bloc consiste donc à le déclarer dans le schéma et à écrire son rendu.
+Le CV est décrit par des données (voir `sample-cv.json`) : un en-tête, puis des blocs répartis dans trois zones. Chaque élément masquable porte un identifiant unique. `render.ts` produit une page HTML autonome, en retirant les éléments masqués. Le schéma (`schema.ts`) décrit chaque type de bloc et de composant ; l'éditeur en déduit automatiquement ses formulaires, et le générateur son arbre d'éléments. Ajouter un type de bloc consiste donc à le déclarer dans le schéma et à écrire son rendu.
 
 ## Licence
 

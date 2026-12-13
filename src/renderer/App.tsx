@@ -224,8 +224,8 @@ export function App() {
         <nav id="nav" className="nav" aria-label={t('nav.label')}>
           {phase.step === 'ready'
             ? (Object.entries(VIEWS) as [ViewName, ViewDef][])
-                .filter(([, def]) => def.nav)
-                .map(([name, def]) => (
+                .flatMap(([name, def]) => (def.nav ? [[name, def.nav] as const] : []))
+                .map(([name, nav]) => (
                   <button
                     key={name}
                     type="button"
@@ -235,8 +235,8 @@ export function App() {
                     data-view={name}
                     onClick={() => navigate(name)}
                   >
-                    <Icon name={def.nav!.icon} size={18} />
-                    <span>{def.nav!.label}</span>
+                    <Icon name={nav.icon} size={18} />
+                    <span>{nav.label}</span>
                     <span className="nav-dot" title={t('app.unsavedChanges')} />
                   </button>
                 ))
