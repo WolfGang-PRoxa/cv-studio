@@ -5,13 +5,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import util from 'node:util';
 
-export const LEVELS = ['ERROR', 'WARN', 'INFO'];
+export const LEVELS = ['ERROR', 'WARN', 'INFO'] as const;
+export type Level = (typeof LEVELS)[number];
 export const MAX_BYTES = 1024 * 1024;
 /** Fichiers conservés au total : cv-studio.log, cv-studio.1.log, cv-studio.2.log. */
 export const FILE_COUNT = 3;
 const MAX_MESSAGE = 8000;
 
-const pad = (n) => String(n).padStart(2, '0');
+const pad = (n: number): string => String(n).padStart(2, '0');
 
 /** Date locale lisible : 2026-12-06 14:05:09. */
 export function formatDate(date = new Date()) {
@@ -22,11 +23,12 @@ export function formatDate(date = new Date()) {
 }
 
 /** Texte d'un argument : une erreur garde sa pile, un objet est décrit sur une ligne. */
-export function describe(value) {
+export function describe(value: unknown): string {
   if (typeof value === 'string') return value;
   if (value instanceof Error) {
     const stack = value.stack || `${value.name}: ${value.message}`;
-    return value.code && !stack.includes(String(value.code)) ? `${stack} (code ${value.code})` : stack;
+    const { code } = value as Error & { code?: unknown };
+    return code && !stack.includes(String(code)) ? `${stack} (code ${code})` : stack;
   }
   if (value === null || value === undefined || typeof value !== 'object') return String(value);
   try {
@@ -36,14 +38,14 @@ export function describe(value) {
   }
 }
 
-const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Retire du texte ce qui ne doit jamais être écrit dans le journal : jetons, en-têtes
  * d'autorisation, valeurs chiffrées, paramètres sensibles des adresses, et le dossier
  * personnel de l'utilisateur (remplacé par %USERPROFILE%, pour ne pas révéler son nom).
  */
-export function redact(text, { home } = {}) {
+export function redact(text: unknown, { home }: { home?: string } = {}): string {
   let out = String(text);
   if (home) {
     const variants = new Set([home, home.replace(/\\/g, '/'), home.replace(/\//g, '\\')]);
@@ -77,7 +79,19 @@ export function redact(text, { home } = {}) {
 }
 
 /** Une ligne du journal : date, niveau, version, partie de l'application, message. */
-export function formatLine({ date = new Date(), level = 'INFO', version = '?', scope = '', message = '' }) {
+export function formatLine({
+  date = new Date(),
+  level = 'INFO',
+  version = '?',
+  scope = '',
+  message = '',
+}: {
+  date?: Date;
+  level?: Level;
+  version?: string;
+  scope?: string;
+  message?: unknown;
+}): string {
   let text = String(message);
   if (text.length > MAX_MESSAGE) text = `${text.slice(0, MAX_MESSAGE)}… (truncated)`;
   // Suite d'une erreur sur plusieurs lignes : décalée, pour que chaque entrée commence par sa date.
@@ -87,7 +101,7 @@ export function formatLine({ date = new Date(), level = 'INFO', version = '?', s
 }
 
 /** Nom du fichier de rang `index` : cv-studio.log, cv-studio.1.log, cv-studio.2.log… */
-export function rotatedName(base, index) {
+export function rotatedName(base: string, index: number): string {
   return index === 0 ? `${base}.log` : `${base}.${index}.log`;
 }
 
@@ -105,7 +119,10 @@ const LEGACY_BASE = 'cv';
  * cv-studio.1.log et cv-studio.2.log, pour garder l'historique. Ne fait rien si le nouveau
  * journal existe déjà.
  */
-export function adoptLegacyLogs(dir, { from = LEGACY_BASE, to = LOG_BASE, files = FILE_COUNT } = {}) {
+export function adoptLegacyLogs(
+  dir: string,
+  { from = LEGACY_BASE, to = LOG_BASE, files = FILE_COUNT }: { from?: string; to?: string; files?: number } = {},
+): void {
   if (fs.existsSync(path.join(dir, rotatedName(to, 0)))) return;
   for (let index = 0; index < files; index++) {
     try {
@@ -116,9 +133,26 @@ export function adoptLegacyLogs(dir, { from = LEGACY_BASE, to = LOG_BASE, files 
   }
 }
 
-export function createLogFile({ dir, base = LOG_BASE, maxBytes = MAX_BYTES, files = FILE_COUNT }) {
+export interface LogFile {
+  file: string;
+  dir: string;
+  write(line: string): boolean;
+  tail(count: number): string[];
+}
+
+export function createLogFile({
+  dir,
+  base = LOG_BASE,
+  maxBytes = MAX_BYTES,
+  files = FILE_COUNT,
+}: {
+  dir: string;
+  base?: string;
+  maxBytes?: number;
+  files?: number;
+}): LogFile {
   const file = path.join(dir, rotatedName(base, 0));
-  let size = null;
+  let size: number | null = null;
 
   function rotate() {
     for (let index = files - 1; index >= 1; index--) {
@@ -137,7 +171,7 @@ export function createLogFile({ dir, base = LOG_BASE, maxBytes = MAX_BYTES, file
   return {
     file,
     dir,
-    write(line) {
+    write(line: string) {
       try {
         if (size === null) {
           fs.mkdirSync(dir, { recursive: true });
@@ -159,8 +193,8 @@ export function createLogFile({ dir, base = LOG_BASE, maxBytes = MAX_BYTES, file
       }
     },
     /** Les `count` dernières lignes (cv-studio.log, complété par cv-studio.1.log s'il est trop court). */
-    tail(count) {
-      const lines = [];
+    tail(count: number) {
+      const lines: string[] = [];
       for (let index = 0; index < files && lines.length < count; index++) {
         try {
           const text = fs.readFileSync(path.join(dir, rotatedName(base, index)), 'utf8');

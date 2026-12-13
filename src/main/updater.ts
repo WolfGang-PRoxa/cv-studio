@@ -10,25 +10,26 @@
 import { app } from 'electron';
 import updaterPackage from 'electron-updater';
 
-import * as log from './logger.js';
-import { t } from '../shared/i18n.js';
+import * as log from './logger';
+import type { UpdateStatus } from '../shared/api';
+import { t } from '../shared/i18n';
 
 const { autoUpdater } = updaterPackage;
 
-let sendStatus = () => {};
-let lastStatus = { state: 'idle' };
+let sendStatus: (status: UpdateStatus) => void = () => {};
+let lastStatus: UpdateStatus = { state: 'idle' };
 let configured = false;
 
 /** Message d'erreur lisible : première ligne seulement, sans le détail HTTP. */
-function shortMessage(error) {
-  const text = String(error?.message || error || t('error.unknown'));
+function shortMessage(error: unknown): string {
+  const text = String((error as Error)?.message || error || t('error.unknown'));
   if (/\b404\b/.test(text)) return t('update.error.noRelease');
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::ERR_/i.test(text)) return t('update.error.offline');
   const firstLine = text.split('\n')[0].trim();
   return firstLine.length > 160 ? `${firstLine.slice(0, 157)}…` : firstLine;
 }
 
-function emit(status) {
+function emit(status: UpdateStatus): void {
   lastStatus = { ...status, at: new Date().toISOString() };
   sendStatus(lastStatus);
 }
@@ -57,15 +58,15 @@ function configure() {
   });
 }
 
-export function initUpdater(send) {
+export function initUpdater(send: (status: UpdateStatus) => void): void {
   sendStatus = send;
 }
 
-export function getUpdateStatus() {
+export function getUpdateStatus(): UpdateStatus {
   return lastStatus;
 }
 
-export async function checkForUpdates() {
+export async function checkForUpdates(): Promise<UpdateStatus> {
   if (!app.isPackaged) {
     emit({
       state: 'unavailable',
@@ -83,7 +84,7 @@ export async function checkForUpdates() {
   return lastStatus;
 }
 
-export function installUpdateNow() {
+export function installUpdateNow(): boolean {
   if (lastStatus.state !== 'downloaded') return false;
   setImmediate(() => autoUpdater.quitAndInstall(false, true));
   return true;

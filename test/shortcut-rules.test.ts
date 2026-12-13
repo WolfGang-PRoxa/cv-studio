@@ -10,6 +10,7 @@ import {
   normalizePath,
   plannedAction,
 } from '../src/main/shortcut-rules';
+import type { ShortcutState } from '../src/shared/api';
 
 const app = { target: 'C:\\Users\\r\\AppData\\Local\\Programs\\cv-studio\\CV Studio.exe', args: '' };
 const dev = { target: 'C:\\cv\\node_modules\\electron\\dist\\electron.exe', args: '"C:\\cv"' };
@@ -49,7 +50,7 @@ describe('launchesApp / looksLikeApp', () => {
 });
 
 describe('classify', () => {
-  const cases = [
+  const cases: [ShortcutState, Parameters<typeof classify>[0], typeof app][] = [
     ['missing', { primary: null }, app],
     ['other-name', { primary: null, others: ['My CV.lnk'] }, app],
     ['ok', { primary: { target: app.target.toUpperCase().replace(/\\/g, '/') } }, app],
@@ -70,13 +71,13 @@ describe('classify', () => {
 
 describe('plannedAction / canRemove', () => {
   it('maps each status to an action', () => {
-    const statuses = ['missing', 'outdated', 'broken', 'foreign', 'ok', 'other-name'];
+    const statuses: ShortcutState[] = ['missing', 'outdated', 'broken', 'foreign', 'ok', 'other-name'];
     assert.deepEqual(statuses.map(plannedAction), ['create', 'repair', 'repair', 'replace', 'none', 'none']);
   });
 
   it('never removes a shortcut to another program', () => {
     assert.ok(!canRemove('foreign'));
     assert.ok(!canRemove('missing'));
-    for (const status of ['ok', 'other-name', 'outdated', 'broken']) assert.ok(canRemove(status));
+    for (const status of ['ok', 'other-name', 'outdated', 'broken'] as const) assert.ok(canRemove(status));
   });
 });

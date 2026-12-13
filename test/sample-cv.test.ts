@@ -11,6 +11,7 @@ import type { Cv, CvBlock } from '../src/shared/cv/types';
 import { suggestTag, validateCvTag } from '../src/shared/github-tags';
 import { planSync } from '../src/shared/sync-merge';
 import * as sc from '../src/main/shortcut-rules';
+import type { LinkInfo } from '../src/main/shortcut-rules';
 
 const read = (file: string) => fs.readFileSync(new URL(`../src/shared/cv/${file}`, import.meta.url), 'utf8');
 const base: Cv = JSON.parse(read('sample-cv.json'));
@@ -81,7 +82,7 @@ it('propose des tags de CV qui ne ressemblent jamais à une version de l’appli
 describe('raccourcis Windows', () => {
   const app = { target: 'C:\\Users\\r\\AppData\\Local\\Programs\\cv-studio\\CV Studio.exe', args: '' };
   const dev = { target: 'C:\\cv\\node_modules\\electron\\dist\\electron.exe', args: '"C:\\cv"' };
-  const classify = (primary: unknown, extra = {}) => sc.classify({ primary, ...extra }, app);
+  const classify = (primary: LinkInfo | null, extra = {}) => sc.classify({ primary, ...extra }, app);
 
   it('reconnaît chaque situation', () => {
     assert.equal(classify(null), 'missing');
@@ -97,7 +98,7 @@ describe('raccourcis Windows', () => {
 
   it('prévoit la bonne action', () => {
     assert.equal(
-      ['missing', 'outdated', 'broken', 'foreign', 'ok'].map(sc.plannedAction).join(),
+      (['missing', 'outdated', 'broken', 'foreign', 'ok'] as const).map(sc.plannedAction).join(),
       'create,repair,repair,replace,none',
     );
     assert.ok(!sc.canRemove('foreign') && sc.canRemove('broken'));

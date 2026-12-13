@@ -6,16 +6,18 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import * as storage from './storage.js';
-import * as exporter from './exporter.js';
-import * as github from './github.js';
-import * as shortcuts from './shortcuts.js';
-import * as sync from './sync.js';
-import * as log from './logger.js';
-import { issueUrl } from '../shared/report.js';
-import { describeDisplays, initialWindowState, MIN_HEIGHT, MIN_WIDTH } from './window-bounds.js';
-import { checkForUpdates, getUpdateStatus, initUpdater, installUpdateNow } from './updater.js';
-import { getLanguage, isLanguage, setLanguage, t } from '../shared/i18n.js';
+import * as storage from './storage';
+import * as exporter from './exporter';
+import * as github from './github';
+import * as shortcuts from './shortcuts';
+import * as sync from './sync';
+import * as log from './logger';
+import { handle, send } from './ipc';
+import { issueUrl } from '../shared/report';
+import { describeDisplays, initialWindowState, MIN_HEIGHT, MIN_WIDTH } from './window-bounds';
+import { checkForUpdates, getUpdateStatus, initUpdater, installUpdateNow } from './updater';
+import { getLanguage, isLanguage, setLanguage, t } from '../shared/i18n';
+import type { Settings, SettingsPatch, StoredSettings } from '../shared/api';
 import windowIcon from '../renderer/assets/icon.png?asset';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -28,11 +30,12 @@ app.setAppUserModelId('fr.wolfgangproxa.cvstudio');
 /* -- Erreurs non prévues ------------------------------------------------ */
 // Notées dans le journal ; la fenêtre affiche un message avec « Copier les détails » et
 // « Ouvrir le journal » (sans écouteur, Electron afficherait une boîte avec la pile technique).
-function reportUnexpected(scope, failure) {
+function reportUnexpected(scope: string, failure: unknown): void {
   log.error(scope, failure);
-  mainWindow?.webContents.send('app:unexpected-error', {
-    message: log.clean(String(failure?.message || failure || t('error.unknown'))).split('\n')[0],
-    detail: log.clean(String(failure?.stack || failure || '')),
+  const error = failure as Error | null | undefined;
+  send(mainWindow, 'app:unexpected-error', {
+    message: log.clean(String(error?.message || failure || t('error.unknown'))).split('\n')[0],
+    detail: log.clean(String(error?.stack || failure || '')),
   });
 }
 process.on('uncaughtException', (failure) => reportUnexpected('main', failure));
@@ -60,12 +63,11 @@ app.on('render-process-gone', (_event, contents, details) => {
   else mainWindow.destroy();
 });
 
-/** @type {BrowserWindow | null} */
-let mainWindow = null;
+let mainWindow: BrowserWindow | null = null;
 
 /** Langues préférées du système, pour la langue proposée à une nouvelle installation. */
-function systemLanguageTags() {
-  const tags = [];
+function systemLanguageTags(): (string | undefined)[] {
+  const tags: (string | undefined)[] = [];
   try {
     tags.push(...app.getPreferredSystemLanguages());
   } catch {
@@ -107,7 +109,7 @@ app.on('before-quit', (event) => {
 async function start() {
   Menu.setApplicationMenu(null);
   registerIpc();
-  initUpdater((status) => mainWindow?.webContents.send('update:status', status));
+  initUpdater((status) => send(mainWindow, 'update:status', status));
   const settings = await storage.readSettings();
   await sync.init(() => mainWindow);
   await createWindow(settings);
@@ -115,9 +117,9 @@ async function start() {
   if (settings.autoUpdate) checkForUpdates();
 }
 
-async function createWindow(settings) {
+async function createWindow(settings: StoredSettings): Promise<void> {
   const state = initialWindowState(settings.window);
-  mainWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     ...state.bounds,
     minWidth: MIN_WIDTH,
     minHeight: MIN_HEIGHT,
@@ -133,20 +135,22 @@ async function createWindow(settings) {
     },
   });
 
-  mainWindow.once('ready-to-show', () => {
-    if (state.maximize) mainWindow.maximize();
-    mainWindow.show();
+  mainWindow = win;
+
+  win.once('ready-to-show', () => {
+    if (state.maximize) win.maximize();
+    win.show();
   });
 
   // Les liens externes (CV, GitHub…) s'ouvrent dans le navigateur par défaut.
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
   // Seule la page de l'application peut se recharger (avec ?view=…, après un changement de langue).
-  const pageOf = (value) => String(value).replace(/[?#].*$/, '');
-  mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (pageOf(url) !== pageOf(mainWindow.webContents.getURL())) {
+  const pageOf = (value: string): string => String(value).replace(/[?#].*$/, '');
+  win.webContents.on('will-navigate', (event, url) => {
+    if (pageOf(url) !== pageOf(win.webContents.getURL())) {
       event.preventDefault();
       if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     }
@@ -154,8 +158,8 @@ async function createWindow(settings) {
 
   // Modifications non enregistrées : l'interface bloque la fermeture (beforeunload),
   // une confirmation est alors demandée.
-  mainWindow.webContents.on('will-prevent-unload', (event) => {
-    const choice = dialog.showMessageBoxSync(mainWindow, {
+  win.webContents.on('will-prevent-unload', (event) => {
+    const choice = dialog.showMessageBoxSync(win, {
       type: 'warning',
       buttons: [t('app.leave.confirm'), t('common.cancel')],
       defaultId: 1,
@@ -167,16 +171,16 @@ async function createWindow(settings) {
     if (choice === 0) event.preventDefault();
   });
 
-  mainWindow.on('focus', () => sync.notifyFocus());
-  mainWindow.on('closed', () => {
+  win.on('focus', () => sync.notifyFocus());
+  win.on('closed', () => {
     mainWindow = null;
   });
 
   // En développement (npm run dev), la page vient du serveur de Vite.
-  if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) await mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL);
-  else await mainWindow.loadFile(path.join(here, '..', 'renderer', 'index.html'));
+  if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) await win.loadURL(process.env.ELECTRON_RENDERER_URL);
+  else await win.loadFile(path.join(here, '..', 'renderer', 'index.html'));
 
-  if (!app.isPackaged && process.env.CV_STUDIO_SCREENSHOT) captureAndQuit(process.env.CV_STUDIO_SCREENSHOT);
+  if (!app.isPackaged && process.env.CV_STUDIO_SCREENSHOT) captureAndQuit(win, process.env.CV_STUDIO_SCREENSHOT);
 }
 
 /**
@@ -184,7 +188,7 @@ async function createWindow(settings) {
  * CV_STUDIO_SCRIPT contient des étapes séparées par « ;; » : du JavaScript exécuté dans
  * l'interface, « wait:<ms> », ou « frame:<js> » exécuté dans l'aperçu du CV.
  */
-async function captureAndQuit(target) {
+async function captureAndQuit(win: BrowserWindow, target: string): Promise<void> {
   const steps = (process.env.CV_STUDIO_SCRIPT || '').split(';;').filter(Boolean);
   await new Promise((resolve) => setTimeout(resolve, 1500));
   for (const step of steps) {
@@ -192,34 +196,23 @@ async function captureAndQuit(target) {
       await new Promise((resolve) => setTimeout(resolve, Number(step.slice(5))));
     } else if (step.startsWith('frame:')) {
       // Exécution dans le cadre d'aperçu du CV (iframe isolée).
-      const frame = mainWindow.webContents.mainFrame.frames[0];
+      const frame = win.webContents.mainFrame.frames[0];
       await frame
         ?.executeJavaScript(step.slice(6))
         .catch((error) => log.warn('capture', t('log.captureStepFailed'), error));
     } else {
-      await mainWindow.webContents
+      await win.webContents
         .executeJavaScript(step)
         .catch((error) => log.warn('capture', t('log.captureStepFailed'), error));
     }
   }
   await new Promise((resolve) => setTimeout(resolve, 900));
-  const image = await mainWindow.webContents.capturePage();
+  const image = await win.webContents.capturePage();
   await fs.writeFile(target, image.toPNG());
   app.exit(0);
 }
 
-function registerIpc() {
-  // Toute commande en échec est notée dans le journal, avec son nom, puis l'erreur est renvoyée à la fenêtre.
-  const handle = (channel, fn) =>
-    ipcMain.handle(channel, async (_event, ...args) => {
-      try {
-        return await fn(...args);
-      } catch (failure) {
-        log.error(`command ${channel}`, failure);
-        throw failure;
-      }
-    });
-
+function registerIpc(): void {
   handle('app:info', () => ({
     version: app.getVersion(),
     name: app.getName(),
@@ -235,8 +228,8 @@ function registerIpc() {
   handle('base:get', () => storage.readBase());
   // Chaque enregistrement est signalé à la synchronisation (envoi différé de quelques secondes).
   const changed =
-    (fn) =>
-    async (...args) => {
+    <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
       const result = await fn(...args);
       sync.notifyLocalChange();
       return result;
@@ -287,15 +280,17 @@ function registerIpc() {
   // Même chose pour les clés de synchronisation, et les réglages de synchronisation ne
   // changent que par les commandes « sync:… » ci-dessous.
   const publicSettings = ({
-    github: { token, ...githubRest } = {},
-    sync: { key, salt, token: syncToken, ...syncRest } = {},
+    github: { token, ...githubRest },
+    sync: { key, salt, token: syncToken, ...syncRest },
     ...rest
-  }) => ({ ...rest, github: githubRest, sync: syncRest });
+  }: StoredSettings): Settings => ({ ...rest, github: githubRest, sync: syncRest });
   handle('settings:get', async () => publicSettings(await storage.readSettings()));
-  handle('settings:save', async (partial) => {
+  handle('settings:save', async (request) => {
+    // Envoyé par la fenêtre : le jeton et les réglages de synchronisation sont toujours écartés.
+    const partial = request as SettingsPatch & { github?: { token?: unknown }; sync?: unknown };
     const { token, ...githubRest } = partial?.github || {};
     const { sync: _ignored, ...withoutSync } = partial || {};
-    const safe = partial?.github ? { ...withoutSync, github: githubRest } : withoutSync;
+    const safe: SettingsPatch = partial?.github ? { ...withoutSync, github: githubRest } : withoutSync;
     let firstChoice = false;
     if ('language' in safe) {
       if (!isLanguage(safe.language)) delete safe.language;
@@ -305,7 +300,7 @@ function registerIpc() {
       }
     }
     const saved = publicSettings(await storage.writeSettings(safe));
-    if (firstChoice) await storage.matchSampleToLanguage(safe.language);
+    if (firstChoice && safe.language) await storage.matchSampleToLanguage(safe.language);
     return saved;
   });
   handle('window:displays', () => describeDisplays());
@@ -317,7 +312,7 @@ function registerIpc() {
   handle('github:publish', (payload) =>
     github.publishRelease(payload, {
       makePdf: exporter.renderPdfBuffer,
-      onProgress: (progress) => mainWindow?.webContents.send('github:progress', progress),
+      onProgress: (progress) => send(mainWindow, 'github:progress', progress),
     }),
   );
   handle('github:delete-release', (release) => github.deleteRelease(release));

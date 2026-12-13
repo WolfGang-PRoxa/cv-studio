@@ -1,9 +1,21 @@
-// Pont sécurisé entre l'interface (renderer) et le processus principal.
-const { contextBridge, ipcRenderer } = require('electron');
+// Pont sécurisé entre l'interface (renderer) et le processus principal : `window.studio`.
+// Chaque commande et chaque message suivent le contrat de src/shared/api.ts.
 
-const invoke = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
+import { contextBridge, ipcRenderer } from 'electron';
 
-contextBridge.exposeInMainWorld('studio', {
+import type { IpcArgs, IpcChannel, IpcEvents, IpcResult, StudioApi } from '../shared/api';
+
+const invoke = <K extends IpcChannel>(channel: K, ...args: IpcArgs<K>): Promise<IpcResult<K>> =>
+  ipcRenderer.invoke(channel, ...args);
+
+/** Abonnement à un message du processus principal ; renvoie de quoi se désabonner. */
+function listen<E extends keyof IpcEvents>(event: E, callback: (payload: IpcEvents[E]) => void): () => void {
+  const listener = (_event: Electron.IpcRendererEvent, payload: IpcEvents[E]) => callback(payload);
+  ipcRenderer.on(event, listener);
+  return () => ipcRenderer.removeListener(event, listener);
+}
+
+const api: StudioApi = {
   // Langue de l'interface ('en' ou 'fr'), connue avant le chargement des modules de la fenêtre.
   language: ipcRenderer.sendSync('app:language'),
   getAppInfo: () => invoke('app:info'),
@@ -31,11 +43,7 @@ contextBridge.exposeInMainWorld('studio', {
   getLogPath: () => invoke('log:path'),
   copyText: (text) => invoke('clipboard:write', text),
   openReport: (report) => invoke('report:open', report),
-  onUnexpectedError: (callback) => {
-    const listener = (_event, failure) => callback(failure);
-    ipcRenderer.on('app:unexpected-error', listener);
-    return () => ipcRenderer.removeListener('app:unexpected-error', listener);
-  },
+  onUnexpectedError: (callback) => listen('app:unexpected-error', callback),
 
   getSettings: () => invoke('settings:get'),
   saveSettings: (partial) => invoke('settings:save', partial),
@@ -49,11 +57,7 @@ contextBridge.exposeInMainWorld('studio', {
     publish: (payload) => invoke('github:publish', payload),
     deleteRelease: (release) => invoke('github:delete-release', release),
     open: (url) => invoke('github:open', url),
-    onProgress: (callback) => {
-      const listener = (_event, progress) => callback(progress);
-      ipcRenderer.on('github:progress', listener);
-      return () => ipcRenderer.removeListener('github:progress', listener);
-    },
+    onProgress: (callback) => listen('github:progress', callback),
   },
 
   sync: {
@@ -68,16 +72,8 @@ contextBridge.exposeInMainWorld('studio', {
     unlink: (id) => invoke('sync:unlink', id),
     disable: () => invoke('sync:disable'),
     now: () => invoke('sync:now'),
-    onStatus: (callback) => {
-      const listener = (_event, status) => callback(status);
-      ipcRenderer.on('sync:status', listener);
-      return () => ipcRenderer.removeListener('sync:status', listener);
-    },
-    onDataChanged: (callback) => {
-      const listener = () => callback();
-      ipcRenderer.on('sync:data-changed', listener);
-      return () => ipcRenderer.removeListener('sync:data-changed', listener);
-    },
+    onStatus: (callback) => listen('sync:status', callback),
+    onDataChanged: (callback) => listen('sync:data-changed', callback),
   },
 
   shortcuts: {
@@ -90,9 +86,7 @@ contextBridge.exposeInMainWorld('studio', {
   checkForUpdates: () => invoke('update:check'),
   getUpdateStatus: () => invoke('update:status'),
   installUpdate: () => invoke('update:install'),
-  onUpdateStatus: (callback) => {
-    const listener = (_event, status) => callback(status);
-    ipcRenderer.on('update:status', listener);
-    return () => ipcRenderer.removeListener('update:status', listener);
-  },
-});
+  onUpdateStatus: (callback) => listen('update:status', callback),
+};
+
+contextBridge.exposeInMainWorld('studio', api);

@@ -1,12 +1,14 @@
 // Calcul de la taille et de la position de la fenêtre au lancement.
 
-import { screen } from 'electron';
+import { screen, type Rectangle } from 'electron';
+
+import type { Bounds, DisplayInfo, StoredSettings } from '../shared/api';
 
 export const MIN_WIDTH = 960;
 export const MIN_HEIGHT = 640;
 
 /** Écrans disponibles, en pixels indépendants de la résolution (DIP). */
-export function describeDisplays() {
+export function describeDisplays(): DisplayInfo[] {
   const primaryId = screen.getPrimaryDisplay().id;
   return screen.getAllDisplays().map((display, index) => ({
     id: display.id,
@@ -18,7 +20,7 @@ export function describeDisplays() {
   }));
 }
 
-function intersectionArea(a, b) {
+function intersectionArea(a: Rectangle, b: Rectangle): number {
   const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
   const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
   return width > 0 && height > 0 ? width * height : 0;
@@ -28,7 +30,7 @@ function intersectionArea(a, b) {
  * Vérifie qu'une zone personnalisée reste utilisable : au moins 30 % de la fenêtre
  * doit être visible sur un écran (sinon, un écran a pu être débranché).
  */
-export function sanitizeBounds(bounds) {
+export function sanitizeBounds(bounds: Partial<Bounds> | null | undefined): Bounds | null {
   if (!bounds) return null;
   const rect = {
     x: Math.round(Number(bounds.x)),
@@ -42,7 +44,10 @@ export function sanitizeBounds(bounds) {
 }
 
 /** Options de création de la fenêtre selon les paramètres enregistrés. */
-export function initialWindowState(windowSettings) {
+export function initialWindowState(windowSettings: StoredSettings['window'] | undefined): {
+  bounds: Bounds;
+  maximize: boolean;
+} {
   if (windowSettings?.mode === 'custom') {
     const bounds = sanitizeBounds(windowSettings.bounds);
     if (bounds) return { bounds, maximize: false };

@@ -18,7 +18,7 @@
     "start": "electron-vite preview",
     "format": "prettier --write .",
     "lint": "eslint .",
-    "check": "prettier --check . && eslint .",
+    "check": "prettier --check . && eslint . && npm run typecheck",
     "test": "vitest run",
     "test:layout": "electron-vite build && node --test test-ui/*.test.mjs",
     "dist": "electron-vite build && electron-builder --win --publish never",

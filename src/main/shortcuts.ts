@@ -9,8 +9,17 @@ import { app, shell } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { canRemove, classify, launchesApp, plannedAction, SHORTCUT_FILE } from './shortcut-rules.js';
-import { t } from '../shared/i18n.js';
+import {
+  canRemove,
+  classify,
+  launchesApp,
+  plannedAction,
+  SHORTCUT_FILE,
+  type ExpectedLaunch,
+  type LinkInfo,
+} from './shortcut-rules';
+import type { ShortcutLocation, ShortcutResult, ShortcutsStatus } from '../shared/api';
+import { t } from '../shared/i18n';
 
 const APP_ID = 'fr.wolfgangproxa.cvstudio';
 // Description du raccourci (info-bulle de Windows), dans la langue de l'application au moment de sa création.
@@ -20,7 +29,15 @@ const description = () => t('shortcut.description');
 // pour tester l'interface hors de Windows.
 const SANDBOX = !app.isPackaged && process.env.CV_STUDIO_SHORTCUT_SANDBOX;
 
-const LOCATIONS = [
+interface Location {
+  id: string;
+  readonly label: string;
+  dir: () => string;
+  /** Sous-dossiers parcourus. */
+  depth: number;
+}
+
+const LOCATIONS: Location[] = [
   {
     id: 'desktop',
     get label() {
@@ -45,7 +62,13 @@ const LOCATIONS = [
 
 /* -- Lecture et écriture des fichiers .lnk -------------------------- */
 
-const linkIo = SANDBOX
+interface LinkIo {
+  read(file: string): Promise<LinkInfo>;
+  write(file: string, options: Electron.ShortcutDetails, operation: 'create' | 'replace'): Promise<boolean>;
+  remove(file: string): Promise<void>;
+}
+
+const linkIo: LinkIo = SANDBOX
   ? {
       read: async (file) => JSON.parse(await fs.readFile(file, 'utf8')),
       write: async (file, options) => {
@@ -66,13 +89,13 @@ export function isSupported() {
 }
 
 /** Ce que doit lancer le raccourci : l'exécutable installé, ou Electron et le projet en développement. */
-function expectedLaunch() {
+function expectedLaunch(): ExpectedLaunch & { args: string } {
   const target = process.execPath;
   const args = app.isPackaged ? '' : `"${app.getAppPath()}"`;
   return { target, args };
 }
 
-function shortcutOptions() {
+function shortcutOptions(): Electron.ShortcutDetails {
   const { target, args } = expectedLaunch();
   return {
     target,
@@ -85,15 +108,15 @@ function shortcutOptions() {
   };
 }
 
-async function readLink(file) {
+async function readLink(file: string): Promise<LinkInfo> {
   try {
     return await linkIo.read(file);
   } catch (error) {
-    return { error: String(error?.message || error) };
+    return { error: String((error as Error)?.message || error) };
   }
 }
 
-async function exists(file) {
+async function exists(file: string | undefined): Promise<boolean> {
   if (!file) return false;
   try {
     await fs.access(file);
@@ -104,14 +127,14 @@ async function exists(file) {
 }
 
 /** Fichiers .lnk du dossier (et de ses sous-dossiers jusqu'à `depth`), sauf « CV Studio.lnk » à la racine. */
-async function listLinks(dir, depth, prefix = '') {
+async function listLinks(dir: string, depth: number, prefix = ''): Promise<string[]> {
   let entries;
   try {
     entries = await fs.readdir(path.join(dir, prefix), { withFileTypes: true });
   } catch {
     return [];
   }
-  const files = [];
+  const files: string[] = [];
   for (const entry of entries) {
     const relative = path.join(prefix, entry.name);
     if (entry.isDirectory() && depth > 0) files.push(...(await listLinks(dir, depth - 1, relative)));
@@ -122,13 +145,13 @@ async function listLinks(dir, depth, prefix = '') {
 }
 
 /** État d'un emplacement, avec le raccourci trouvé. */
-async function inspect(location) {
+async function inspect(location: Location): Promise<ShortcutLocation> {
   const dir = location.dir();
   const expected = expectedLaunch();
   const primaryFile = path.join(dir, SHORTCUT_FILE);
   const primary = (await exists(primaryFile)) ? await readLink(primaryFile) : null;
 
-  const others = [];
+  const others: string[] = [];
   for (const relative of await listLinks(dir, location.depth)) {
     const link = await readLink(path.join(dir, relative));
     if (launchesApp(link, expected)) others.push(relative);
@@ -150,7 +173,7 @@ async function inspect(location) {
   };
 }
 
-function findLocation(id) {
+function findLocation(id: string): Location {
   const location = LOCATIONS.find((item) => item.id === id);
   if (!location) throw new Error(t('shortcut.error.unknownPlace'));
   return location;
@@ -162,7 +185,7 @@ function ensureSupported() {
 
 /* -- API utilisée par main.js --------------------------------------- */
 
-export async function status() {
+export async function status(): Promise<ShortcutsStatus> {
   if (!isSupported()) return { supported: false, packaged: app.isPackaged, locations: [] };
   return {
     supported: true,
@@ -174,9 +197,8 @@ export async function status() {
 /**
  * Crée le raccourci d'un emplacement, ou le répare s'il est périmé. Un fichier
  * « CV Studio.lnk » qui ouvre un autre programme n'est remplacé qu'avec `confirmReplace`.
- * @returns {Promise<{ outcome: 'created'|'repaired'|'replaced'|'already'|'conflict', before: object, location: object }>}
  */
-export async function create(id, { confirmReplace = false } = {}) {
+export async function create(id: string, { confirmReplace = false } = {}): Promise<ShortcutResult> {
   ensureSupported();
   const location = findLocation(id);
   const before = await inspect(location);
@@ -192,12 +214,12 @@ export async function create(id, { confirmReplace = false } = {}) {
 
   const after = await inspect(location);
   if (after.status !== 'ok') throw new Error(t('shortcut.error.check'));
-  const outcome = { create: 'created', repair: 'repaired', replace: 'replaced' }[before.action];
+  const outcome = ({ create: 'created', repair: 'repaired', replace: 'replaced' } as const)[before.action];
   return { outcome, before, location: after };
 }
 
 /** Met à la corbeille le raccourci de l'application trouvé dans un emplacement. */
-export async function remove(id) {
+export async function remove(id: string): Promise<ShortcutResult> {
   ensureSupported();
   const location = findLocation(id);
   const before = await inspect(location);
@@ -208,7 +230,7 @@ export async function remove(id) {
 }
 
 /** Affiche le raccourci dans l'Explorateur. */
-export async function reveal(id) {
+export async function reveal(id: string): Promise<boolean> {
   ensureSupported();
   const current = await inspect(findLocation(id));
   if (current.file) shell.showItemInFolder(current.file);

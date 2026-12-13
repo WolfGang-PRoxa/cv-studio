@@ -3,9 +3,20 @@ import { describe, it } from 'vitest';
 
 import { createClient, ServiceError, sha256, signIn } from '../src/main/sync-service';
 
+interface FakeInit {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+}
+interface Call extends FakeInit {
+  path: string;
+}
+type RouteResult = { status?: number; body?: unknown };
+type Routes = Record<string, RouteResult | ((init: FakeInit) => RouteResult)>;
+
 /** Faux service : `routes['METHOD /chemin']` renvoie { status, body }. */
-function fakeFetch(routes, calls = []) {
-  return async (url, init = {}) => {
+function fakeFetch(routes: Routes, calls: Call[] = []): typeof fetch {
+  const impl = async (url: string | URL, init: FakeInit = {}) => {
     const { pathname, search } = new URL(url);
     calls.push({ method: init.method, path: pathname + search, headers: init.headers, body: init.body });
     const route = routes[`${init.method} ${pathname}`];
@@ -13,11 +24,12 @@ function fakeFetch(routes, calls = []) {
     const { status = 200, body } = typeof route === 'function' ? route(init) : route;
     return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
   };
+  return impl as unknown as typeof fetch;
 }
 
 describe('client du service de synchronisation', () => {
   it('envoie un élément avec son empreinte et la clé du poste', async () => {
-    const calls = [];
+    const calls: Call[] = [];
     const client = createClient({
       base: 'https://service.test',
       token: 'cle-du-poste',
@@ -28,7 +40,7 @@ describe('client du service de synchronisation', () => {
     assert.equal(hash, sha256(JSON.stringify(value)));
     const query = new URLSearchParams(calls[0].path.split('?')[1]);
     assert.deepEqual(Object.fromEntries(query), { key: 'cv:abc', base: '', hash });
-    assert.equal(calls[0].headers.Authorization, 'Bearer cle-du-poste');
+    assert.equal(calls[0].headers?.Authorization, 'Bearer cle-du-poste');
     assert.equal(calls[0].body, JSON.stringify(value));
   });
 
@@ -57,33 +69,36 @@ describe('client du service de synchronisation', () => {
         'DELETE /v1/items': { status: 413, body: { error: "L'espace est plein.", code: 'quota' } },
       }),
     });
-    await assert.rejects(client.items(), (e) => e instanceof ServiceError && e.code === 'signin');
-    await assert.rejects(client.write('base', '', {}), (e) => e.code === 'conflict' && e.status === 409);
+    await assert.rejects(client.items(), (e: ServiceError) => e instanceof ServiceError && e.code === 'signin');
+    await assert.rejects(client.write('base', '', {}), (e: ServiceError) => e.code === 'conflict' && e.status === 409);
     await assert.rejects(
       client.remove('base', 'a'.repeat(64)),
-      (e) => e.code === 'quota' && /^the sync space of this account is full/.test(e.message),
+      (e: ServiceError) => e.code === 'quota' && /^the sync space of this account is full/.test(e.message),
     );
     // Erreur sans code connu : message du service, avec son statut.
     const other = createClient({
       base: 'https://service.test',
       fetchImpl: fakeFetch({ 'GET /v1/items': { status: 400, body: { error: 'Invalid request.' } } }),
     });
-    await assert.rejects(other.items(), (e) => e.message === 'sync service error (400): Invalid request.');
+    await assert.rejects(
+      other.items(),
+      (e: ServiceError) => e.message === 'sync service error (400): Invalid request.',
+    );
     const offline = createClient({
       fetchImpl: async () => {
         throw new TypeError('fetch failed');
       },
     });
-    await assert.rejects(offline.health(), (e) => e.code === 'offline');
+    await assert.rejects(offline.health(), (e: ServiceError) => e.code === 'offline');
   });
 });
 
 describe('connexion par le navigateur', () => {
   it('reçoit le code sur le serveur local et l’échange contre la clé du poste', async () => {
-    const exchanged = [];
+    const exchanged: { code: string }[] = [];
     const fetchImpl = fakeFetch({
-      'POST /v1/auth/exchange': (init) => {
-        exchanged.push(JSON.parse(init.body));
+      'POST /v1/auth/exchange': (init: FakeInit) => {
+        exchanged.push(JSON.parse(init.body ?? ''));
         return {
           body: {
             token: 'cle',
@@ -93,7 +108,7 @@ describe('connexion par le navigateur', () => {
         };
       },
     });
-    let page;
+    let page = '';
     const result = await signIn({
       base: 'https://service.test',
       provider: 'google',
@@ -109,14 +124,14 @@ describe('connexion par le navigateur', () => {
         const forged = await fetch(`${back}?code=x&nonce=${'a'.repeat(32)}`);
         assert.equal(forged.status, 400);
         back.searchParams.set('code', 'code-unique');
-        back.searchParams.set('nonce', login.searchParams.get('nonce'));
+        back.searchParams.set('nonce', login.searchParams.get('nonce') ?? '');
         setTimeout(async () => {
           page = await (await fetch(back)).text();
         });
       },
     });
     assert.equal(result.token, 'cle');
-    assert.equal(result.account.name, 'personne@example.com');
+    assert.equal(result.account?.name, 'personne@example.com');
     assert.equal(exchanged.length, 1);
     assert.equal(exchanged[0].code, 'code-unique');
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -124,15 +139,15 @@ describe('connexion par le navigateur', () => {
   });
 
   it('ajoute un compte au compte du poste connecté (liaison)', async () => {
-    const seen = [];
+    const seen: [string, string | undefined, { provider?: string }?][] = [];
     const fetchImpl = fakeFetch({
-      'POST /v1/auth/link': (init) => {
-        seen.push(['link', init.headers.Authorization, JSON.parse(init.body)]);
-        const { port, nonce } = JSON.parse(init.body);
+      'POST /v1/auth/link': (init: FakeInit) => {
+        seen.push(['link', init.headers?.Authorization, JSON.parse(init.body ?? '')]);
+        const { port, nonce } = JSON.parse(init.body ?? '');
         return { body: { url: `https://accounts.test/auth?port=${port}&nonce=${nonce}` } };
       },
-      'POST /v1/auth/exchange': (init) => {
-        seen.push(['exchange', init.headers.Authorization]);
+      'POST /v1/auth/exchange': (init: FakeInit) => {
+        seen.push(['exchange', init.headers?.Authorization]);
         return {
           body: {
             linked: true,
@@ -142,7 +157,7 @@ describe('connexion par le navigateur', () => {
         };
       },
     });
-    let page;
+    let page = '';
     const result = await signIn({
       base: 'https://service.test',
       provider: 'google',
@@ -154,14 +169,14 @@ describe('connexion par le navigateur', () => {
         assert.equal(auth.host, 'accounts.test');
         const back = new URL(`http://127.0.0.1:${auth.searchParams.get('port')}/cv-studio/retour`);
         back.searchParams.set('code', 'code-unique');
-        back.searchParams.set('nonce', auth.searchParams.get('nonce'));
+        back.searchParams.set('nonce', auth.searchParams.get('nonce') ?? '');
         setTimeout(async () => {
           page = await (await fetch(back)).text();
         });
       },
     });
     assert.equal(result.linked, true);
-    assert.equal(result.identities.length, 2);
+    assert.equal(result.identities?.length, 2);
     assert.deepEqual(
       seen.map((s) => s.slice(0, 2)),
       [
@@ -169,7 +184,7 @@ describe('connexion par le navigateur', () => {
         ['exchange', 'Bearer cle-du-poste'],
       ],
     );
-    assert.equal(seen[0][2].provider, 'google');
+    assert.equal(seen[0][2]?.provider, 'google');
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.match(page, /can now also sign in/);
   });
@@ -183,6 +198,6 @@ describe('connexion par le navigateur', () => {
       openUrl: async () => controller.abort(),
       signal: controller.signal,
     });
-    await assert.rejects(pending, (e) => e.code === 'cancelled');
+    await assert.rejects(pending, (e: ServiceError) => e.code === 'cancelled');
   });
 });

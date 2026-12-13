@@ -11,13 +11,13 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   main: {
     build: {
-      rolldownOptions: { input: { index: resolve(__dirname, 'src/main/main.js') } },
+      rolldownOptions: { input: { index: resolve(__dirname, 'src/main/main.ts') } },
     },
   },
   preload: {
     build: {
       rolldownOptions: {
-        input: { index: resolve(__dirname, 'src/main/preload.cjs') },
+        input: { index: resolve(__dirname, 'src/preload/index.ts') },
         output: { format: 'cjs', entryFileNames: '[name].cjs' },
       },
     },

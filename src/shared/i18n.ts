@@ -11,7 +11,7 @@ import fr from '../locales/fr.json';
 export type Language = 'en' | 'fr';
 type Dictionary = Record<string, string>;
 /** Variables d'un texte : {nom} remplacé par vars.nom ; `count` choisit le singulier ou le pluriel. */
-export type TextVars = Record<string, string | number>;
+export type TextVars = Record<string, unknown>;
 
 export const DICTIONARIES: Record<Language, Dictionary> = { en, fr };
 export const LANGUAGES: Language[] = ['en', 'fr'];

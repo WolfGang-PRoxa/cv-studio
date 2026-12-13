@@ -4,9 +4,12 @@
 import { app, BrowserWindow, dialog, shell } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { t } from '../shared/i18n.js';
+import { t } from '../shared/i18n';
+import type { ImportResult, SaveResult } from '../shared/api';
 
-function safeFileName(name, extension) {
+type Parent = BrowserWindow | null;
+
+function safeFileName(name: unknown, extension: string): string {
   const base =
     String(name || 'CV')
       .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
@@ -14,7 +17,7 @@ function safeFileName(name, extension) {
   return `${base}.${extension}`;
 }
 
-async function writeTempHtml(html, name = 'apercu') {
+async function writeTempHtml(html: string, name = 'apercu'): Promise<string> {
   const dir = path.join(app.getPath('temp'), 'cv-studio');
   await fs.mkdir(dir, { recursive: true });
   const file = path.join(dir, safeFileName(`${name}-${Date.now()}`, 'html'));
@@ -22,8 +25,12 @@ async function writeTempHtml(html, name = 'apercu') {
   return file;
 }
 
-export async function exportHtml(parent, { html, name }) {
-  const { canceled, filePath } = await dialog.showSaveDialog(parent, {
+/** Boîte d'enregistrement, rattachée à la fenêtre si elle existe. */
+const showSaveDialog = (parent: Parent, options: Electron.SaveDialogOptions) =>
+  parent ? dialog.showSaveDialog(parent, options) : dialog.showSaveDialog(options);
+
+export async function exportHtml(parent: Parent, { html, name }: { html: string; name: string }): Promise<SaveResult> {
+  const { canceled, filePath } = await showSaveDialog(parent, {
     title: t('export.htmlTitle'),
     defaultPath: path.join(app.getPath('documents'), safeFileName(name, 'html')),
     filters: [{ name: t('export.webPage'), extensions: ['html'] }],
@@ -33,8 +40,8 @@ export async function exportHtml(parent, { html, name }) {
   return { canceled: false, filePath };
 }
 
-export async function exportPdf(parent, { html, name }) {
-  const { canceled, filePath } = await dialog.showSaveDialog(parent, {
+export async function exportPdf(parent: Parent, { html, name }: { html: string; name: string }): Promise<SaveResult> {
+  const { canceled, filePath } = await showSaveDialog(parent, {
     title: t('export.pdfTitle'),
     defaultPath: path.join(app.getPath('documents'), safeFileName(name, 'pdf')),
     filters: [{ name: t('export.pdfDocument'), extensions: ['pdf'] }],
@@ -45,7 +52,7 @@ export async function exportPdf(parent, { html, name }) {
 }
 
 /** Produit le PDF d'une page HTML de CV avec le moteur d'impression de Chromium. */
-export async function renderPdfBuffer(html) {
+export async function renderPdfBuffer(html: string): Promise<Buffer> {
   const source = await writeTempHtml(html, 'export');
   const printer = new BrowserWindow({
     show: false,
@@ -67,15 +74,15 @@ export async function renderPdfBuffer(html) {
   }
 }
 
-export async function openInBrowser({ html, name }) {
+export async function openInBrowser({ html, name }: { html: string; name: string }): Promise<{ filePath: string }> {
   const file = await writeTempHtml(html, name);
   const error = await shell.openPath(file);
   if (error) throw new Error(error);
   return { filePath: file };
 }
 
-export async function exportJson(parent, { data, name }) {
-  const { canceled, filePath } = await dialog.showSaveDialog(parent, {
+export async function exportJson(parent: Parent, { data, name }: { data: unknown; name: string }): Promise<SaveResult> {
+  const { canceled, filePath } = await showSaveDialog(parent, {
     title: t('export.baseTitle'),
     defaultPath: path.join(app.getPath('documents'), safeFileName(name, 'json')),
     filters: [{ name: t('export.jsonData'), extensions: ['json'] }],
@@ -85,12 +92,15 @@ export async function exportJson(parent, { data, name }) {
   return { canceled: false, filePath };
 }
 
-export async function importJson(parent) {
-  const { canceled, filePaths } = await dialog.showOpenDialog(parent, {
+export async function importJson(parent: Parent): Promise<ImportResult> {
+  const options: Electron.OpenDialogOptions = {
     title: t('export.importTitle'),
     properties: ['openFile'],
     filters: [{ name: t('export.jsonData'), extensions: ['json'] }],
-  });
+  };
+  const { canceled, filePaths } = parent
+    ? await dialog.showOpenDialog(parent, options)
+    : await dialog.showOpenDialog(options);
   if (canceled || !filePaths?.length) return { canceled: true };
   const data = JSON.parse(await fs.readFile(filePaths[0], 'utf8'));
   return { canceled: false, data };

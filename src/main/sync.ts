@@ -17,17 +17,28 @@
 //
 // Les paramètres (fenêtre, thème, jeton…) restent propres à chaque poste.
 
-import { app, dialog, safeStorage, shell } from 'electron';
+import { app, dialog, safeStorage, shell, type BrowserWindow } from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import * as storage from './storage.js';
-import * as log from './logger.js';
-import { networkMessage } from './github.js';
-import { createClient, DEFAULT_SERVICE, PROVIDERS, ServiceError, sha256, signIn } from './sync-service.js';
-import { planSync } from '../shared/sync-merge.js';
-import { formatDate, t } from '../shared/i18n.js';
+import * as storage from './storage';
+import * as log from './logger';
+import { send } from './ipc';
+import { networkMessage } from './github';
+import {
+  createClient,
+  DEFAULT_SERVICE,
+  isProvider,
+  ServiceError,
+  sha256,
+  signIn,
+  type ServiceClient,
+} from './sync-service';
+import { planSync, type SyncAction } from '../shared/sync-merge';
+import type { Cv, GeneratedCv } from '../shared/cv/types';
+import type { CloudAccount, FolderChoice, StoredSettings, SyncProvider, SyncStatus } from '../shared/api';
+import { formatDate, t } from '../shared/i18n';
 
 const PUSH_DELAY = 3000;
 const FOCUS_INTERVAL = 30 * 1000;
@@ -38,8 +49,8 @@ const SERVICE = (!app.isPackaged && process.env.CV_STUDIO_SYNC_URL) || DEFAULT_S
 const REMOTE_MODES = new Set(['cloud']);
 const SYNC_KEY = /^(base|cv:[\w-]+)$/;
 
-let getWindow = () => null;
-let status = {
+let getWindow: () => BrowserWindow | null = () => null;
+let status: SyncStatus = {
   mode: 'off',
   state: 'idle',
   lastSync: null,
@@ -50,36 +61,41 @@ let status = {
   folder: '',
   notice: null, // 'gist-retired' : ce poste utilisait le mode Gist, retiré en 0.7.0
 };
-let pushTimer = null;
-let periodicTimer = null;
-let watcher = null;
+let pushTimer: NodeJS.Timeout | null = null;
+let periodicTimer: NodeJS.Timeout | null = null;
+let watcher: fs.FSWatcher | null = null;
 let lastFocusSync = 0;
-let running = Promise.resolve();
-let pendingSignIn = null; // connexion en cours dans le navigateur (AbortController)
+let running: Promise<unknown> = Promise.resolve();
+let pendingSignIn: AbortController | null = null; // connexion en cours dans le navigateur (AbortController)
 
 /* -- État ------------------------------------------------------------- */
 
-function setStatus(patch) {
+function setStatus(patch: Partial<SyncStatus>): void {
   status = { ...status, ...patch };
-  getWindow()?.webContents.send('sync:status', status);
+  send(getWindow(), 'sync:status', status);
 }
 
 /** Boîte de dialogue rattachée à la fenêtre si elle existe. */
-function showDialog(kind, options) {
+function showOpenDialog(options: Electron.OpenDialogOptions) {
   const win = getWindow();
-  return win ? dialog[kind](win, options) : dialog[kind](options);
+  return win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options);
+}
+
+function showMessageBox(options: Electron.MessageBoxOptions) {
+  const win = getWindow();
+  return win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options);
 }
 
 function dataChanged() {
-  getWindow()?.webContents.send('sync:data-changed');
+  send(getWindow(), 'sync:data-changed');
 }
 
-export function getStatus() {
+export function getStatus(): SyncStatus {
   return status;
 }
 
 /** Démarrage : rétablit le mode enregistré. */
-export async function init(windowGetter) {
+export async function init(windowGetter: () => BrowserWindow | null): Promise<void> {
   getWindow = windowGetter;
   let { sync } = await storage.readSettings();
   if (sync.mode === 'gist') sync = await retireGist();
@@ -105,7 +121,7 @@ export async function init(windowGetter) {
 }
 
 /** Poste encore réglé sur le mode Gist (0.5, 0.6) : synchronisation désactivée, données gardées. */
-async function retireGist() {
+async function retireGist(): Promise<StoredSettings['sync']> {
   await storage.writeSyncState(null);
   const next = await storage.writeSettings({
     sync: { mode: 'off', gistId: '', salt: '', key: '', login: '', gistRetired: true },
@@ -114,24 +130,24 @@ async function retireGist() {
 }
 
 /** Le message sur le retrait du mode Gist ne s'affiche plus. */
-export async function dismissNotice() {
+export async function dismissNotice(): Promise<SyncStatus> {
   await storage.writeSettings({ sync: { gistRetired: false } });
   setStatus({ notice: null });
   return status;
 }
 
 /** Empreinte stable d'un contenu JSON (celle que calcule aussi le service : SHA-256 de son JSON). */
-const hashValue = (value) => sha256(JSON.stringify(value));
+const hashValue = (value: unknown): string => sha256(JSON.stringify(value));
 
 /* -- Protection de la clé sur le poste ------------------------------ */
 
-async function protect(buffer) {
+async function protect(buffer: Buffer): Promise<string> {
   return (await safeStorage.isAsyncEncryptionAvailable())
     ? `enc:${(await safeStorage.encryptStringAsync(buffer.toString('base64'))).toString('base64')}`
     : `raw:${buffer.toString('base64')}`;
 }
 
-async function reveal(stored) {
+async function reveal(stored: string | undefined): Promise<Buffer> {
   if (stored?.startsWith('enc:'))
     return Buffer.from((await safeStorage.decryptStringAsync(Buffer.from(stored.slice(4), 'base64'))).result, 'base64');
   if (stored?.startsWith('raw:')) return Buffer.from(stored.slice(4), 'base64');
@@ -140,9 +156,9 @@ async function reveal(stored) {
 
 /* -- Mode « dossier synchronisé » ------------------------------------ */
 
-function startWatcher(folder) {
+function startWatcher(folder: string): void {
   stopWatcher();
-  let timer = null;
+  let timer: NodeJS.Timeout | undefined;
   try {
     watcher = fs.watch(folder, { recursive: true }, (_event, name) => {
       if (name && /\.tmp$/.test(String(name))) return;
@@ -164,8 +180,8 @@ function stopWatcher() {
  * Choix du dossier synchronisé. Un dossier qui contient déjà des données (créées sur
  * un autre poste) est utilisé tel quel ; sinon les données de ce poste y sont copiées.
  */
-export async function chooseFolder() {
-  const result = await showDialog('showOpenDialog', {
+export async function chooseFolder(): Promise<FolderChoice> {
+  const result = await showOpenDialog({
     title: t('syncMain.chooseFolder.title'),
     buttonLabel: t('syncMain.chooseFolder.button'),
     properties: ['openDirectory', 'createDirectory'],
@@ -175,7 +191,7 @@ export async function chooseFolder() {
   const current = storage.getDataDir();
   const existing = await storage.hasDataIn(folder);
   if (existing && path.resolve(folder) !== path.resolve(current)) {
-    const choice = await showDialog('showMessageBox', {
+    const choice = await showMessageBox({
       type: 'question',
       buttons: [t('syncMain.existing.use'), t('common.cancel')],
       defaultId: 0,
@@ -208,14 +224,14 @@ export async function chooseFolder() {
 
 /* -- Mode « compte GitHub ou Google » (service cv.romainpiau.dev) ---- */
 
-const serviceClient = (token = '') =>
+const serviceClient = (token = ''): ServiceClient =>
   createClient({ base: SERVICE, token, userAgent: `CV-Studio/${app.getVersion()}` });
 
 /** Fournisseurs de connexion proposés par le service (null : service injoignable). */
-export async function cloudProviders() {
+export async function cloudProviders(): Promise<SyncProvider[] | null> {
   try {
     const health = await serviceClient().health();
-    return (health.providers || []).filter((provider) => PROVIDERS[provider]);
+    return (health.providers || []).filter(isProvider);
   } catch {
     return null;
   }
@@ -225,8 +241,8 @@ export async function cloudProviders() {
  * Connexion avec GitHub ou Google dans le navigateur, puis première synchronisation. Les données
  * déjà présentes sur le service (envoyées par un autre poste) sont fusionnées avec celles du poste.
  */
-export async function enableCloud(provider, { choose = false } = {}) {
-  if (!PROVIDERS[provider]) throw new Error(t('syncService.unknownProvider'));
+export async function enableCloud(provider: string, { choose = false } = {}): Promise<SyncStatus> {
+  if (!isProvider(provider)) throw new Error(t('syncService.unknownProvider'));
   pendingSignIn?.abort();
   const controller = new AbortController();
   pendingSignIn = controller;
@@ -276,14 +292,14 @@ export async function enableCloud(provider, { choose = false } = {}) {
 }
 
 /** Client du service avec la clé de ce poste (erreur si le poste n'est pas connecté). */
-async function connectedClient() {
+async function connectedClient(): Promise<ServiceClient> {
   const { sync } = await storage.readSettings();
   if (sync.mode !== 'cloud' || !sync.token) throw new Error(t('syncMain.notConnected'));
   return serviceClient((await reveal(sync.token)).toString('utf8'));
 }
 
 /** Compte du service : identités (GitHub, Google) qui y mènent, espace utilisé, postes connectés. */
-export async function cloudAccount() {
+export async function cloudAccount(): Promise<CloudAccount> {
   return (await connectedClient()).account();
 }
 
@@ -291,8 +307,8 @@ export async function cloudAccount() {
  * Ajoute un compte GitHub ou Google au compte de ce poste (connexion dans le navigateur) : il permettra
  * ensuite de se connecter au même compte. Renvoie le compte à jour.
  */
-export async function linkProvider(provider) {
-  if (!PROVIDERS[provider]) throw new Error(t('syncService.unknownProvider'));
+export async function linkProvider(provider: string): Promise<CloudAccount> {
+  if (!isProvider(provider)) throw new Error(t('syncService.unknownProvider'));
   const client = await connectedClient();
   const { sync } = await storage.readSettings();
   pendingSignIn?.abort();
@@ -314,12 +330,12 @@ export async function linkProvider(provider) {
 }
 
 /** Retire une identité du compte (le service garde toujours la dernière). Renvoie le compte à jour. */
-export async function unlinkIdentity(id) {
+export async function unlinkIdentity(id: unknown): Promise<CloudAccount> {
   return (await connectedClient()).unlink(String(id));
 }
 
 /** Abandonne la connexion en cours dans le navigateur. */
-export function cancelSignIn() {
+export function cancelSignIn(): SyncStatus {
   pendingSignIn?.abort();
   pendingSignIn = null;
   return status;
@@ -329,7 +345,7 @@ export function cancelSignIn() {
  * Déconnecte ce poste du service (sans attendre plus de quelques secondes s'il est injoignable)
  * et renvoie les réglages à effacer.
  */
-async function leaveCloud() {
+async function leaveCloud(): Promise<Partial<StoredSettings['sync']>> {
   const { sync } = await storage.readSettings();
   if (sync.token) {
     try {
@@ -343,14 +359,14 @@ async function leaveCloud() {
 }
 
 /** Arrête les envois et oublie l'état de la dernière synchronisation distante. */
-async function stopRemote() {
+async function stopRemote(): Promise<void> {
   stopPeriodic();
-  clearTimeout(pushTimer);
+  if (pushTimer) clearTimeout(pushTimer);
   pushTimer = null;
   await storage.writeSyncState(null);
 }
 
-async function leaveFolder() {
+async function leaveFolder(): Promise<void> {
   stopWatcher();
   const folder = storage.getDataDir();
   storage.setDataRoot(null);
@@ -361,7 +377,7 @@ async function leaveFolder() {
 }
 
 /** Désactive la synchronisation sur ce poste (les données restent sur le poste). */
-export async function disable() {
+export async function disable(): Promise<SyncStatus> {
   cancelSignIn();
   if (status.mode === 'folder') await leaveFolder();
   await stopRemote();
@@ -383,13 +399,13 @@ export async function disable() {
 /* -- Déclencheurs ----------------------------------------------------- */
 
 /** Une donnée a été enregistrée sur ce poste : envoi différé. */
-export function notifyLocalChange() {
+export function notifyLocalChange(): void {
   if (!REMOTE_MODES.has(status.mode)) return;
-  clearTimeout(pushTimer);
+  if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(() => syncNow(), PUSH_DELAY);
 }
 
-export function notifyFocus() {
+export function notifyFocus(): void {
   if (status.mode === 'folder') {
     dataChanged();
     return;
@@ -399,18 +415,18 @@ export function notifyFocus() {
   syncNow();
 }
 
-function startPeriodic() {
+function startPeriodic(): void {
   stopPeriodic();
   periodicTimer = setInterval(() => syncNow(), PERIODIC_INTERVAL);
 }
 
-function stopPeriodic() {
-  clearInterval(periodicTimer);
+function stopPeriodic(): void {
+  if (periodicTimer) clearInterval(periodicTimer);
   periodicTimer = null;
 }
 
 /** Envoie immédiatement les modifications en attente (fermeture de l'application). */
-export async function flush() {
+export async function flush(): Promise<void> {
   if (!REMOTE_MODES.has(status.mode) || !pushTimer) return;
   clearTimeout(pushTimer);
   pushTimer = null;
@@ -418,12 +434,12 @@ export async function flush() {
 }
 
 /** Synchronisation complète ; les appels successifs sont exécutés l'un après l'autre. */
-export function syncNow() {
+export function syncNow(): Promise<SyncStatus> {
   running = running.then(runSync, runSync);
   return running.then(() => status);
 }
 
-async function runSync() {
+async function runSync(): Promise<void> {
   pushTimer = null;
   const { sync } = await storage.readSettings();
   if (sync.mode !== 'cloud' || !sync.token) return;
@@ -435,7 +451,7 @@ async function runSync() {
   } catch (error) {
     const message = error instanceof ServiceError ? error.message : networkMessage(error);
     log.warn('sync', message, error instanceof ServiceError ? `(code ${error.code || '?'})` : error);
-    setStatus({ state: 'error', error: message, errorCode: error?.code || null });
+    setStatus({ state: 'error', error: message, errorCode: (error as { code?: string } | null)?.code || null });
   }
 }
 
@@ -445,7 +461,22 @@ async function runSync() {
  * ce poste ont changé. Rien n'est jamais perdu : un CV modifié sur deux postes est dédoublé, et
  * la version écartée du CV de référence est enregistrée à part.
  */
-async function applyPlan(plan, { localItems, getRemote, push, removeRemote }) {
+type SyncItem = Cv | GeneratedCv;
+
+async function applyPlan(
+  plan: Record<string, SyncAction>,
+  {
+    localItems,
+    getRemote,
+    push,
+    removeRemote,
+  }: {
+    localItems: Record<string, SyncItem>;
+    getRemote: (key: string) => Promise<unknown>;
+    push: (key: string, value: unknown) => Promise<void>;
+    removeRemote: (key: string) => Promise<void>;
+  },
+): Promise<boolean> {
   let changedLocally = false;
   for (const [itemKey, action] of Object.entries(plan)) {
     if (action === 'push') await push(itemKey, localItems[itemKey]);
@@ -460,13 +491,13 @@ async function applyPlan(plan, { localItems, getRemote, push, removeRemote }) {
       changedLocally = true;
       const remoteValue = await getRemote(itemKey);
       if (itemKey === 'base') {
-        if (await keepLocalBase(localItems.base, remoteValue)) await push('base', localItems.base);
+        if (await keepLocalBase(localItems.base as Cv, remoteValue as Cv)) await push('base', localItems.base);
         else await storage.writeSyncItem('base', remoteValue);
       } else {
         // CV modifié sur deux postes : la version distante garde sa place, la version
         // de ce poste est conservée à côté, sous un nouveau nom. Rien n'est écrasé.
         await storage.writeSyncItem(itemKey, remoteValue);
-        const copy = conflictCopy(localItems[itemKey]);
+        const copy = conflictCopy(localItems[itemKey] as GeneratedCv);
         const copyKey = `cv:${copy.id}`;
         await storage.writeSyncItem(copyKey, copy);
         await push(copyKey, copy);
@@ -478,7 +509,7 @@ async function applyPlan(plan, { localItems, getRemote, push, removeRemote }) {
 
 /* -- Synchronisation par le service (compte GitHub ou Google) --------- */
 
-async function cloudSync(sync) {
+async function cloudSync(sync: StoredSettings['sync']): Promise<boolean> {
   const client = serviceClient((await reveal(sync.token)).toString('utf8'));
   let changedLocally = false;
   // Un envoi refusé (409) signifie qu'un autre poste vient d'écrire : le plan est refait avec ses données.
@@ -490,10 +521,13 @@ async function cloudSync(sync) {
   throw new Error(t('syncMain.busy'));
 }
 
-async function cloudPass(client, sync) {
+async function cloudPass(
+  client: ServiceClient,
+  sync: StoredSettings['sync'],
+): Promise<{ changed: boolean; retry: boolean }> {
   const scope = `cloud:${sync.account || ''}`;
-  const saved = (await storage.readSyncState()) || {};
-  const synced = saved.scope === scope ? saved.items || {} : {};
+  const saved = await storage.readSyncState();
+  const synced = saved?.scope === scope ? saved.items || {} : {};
   const { items: localItems, pristine } = await storage.readSyncItems();
   const local = Object.fromEntries(Object.entries(localItems).map(([itemKey, value]) => [itemKey, hashValue(value)]));
   const index = await client.items();
@@ -501,13 +535,13 @@ async function cloudPass(client, sync) {
     (index.items || []).filter((item) => SYNC_KEY.test(item.key)).map((item) => [item.key, item.hash]),
   );
 
-  const merged = { ...remote };
+  const merged: Record<string, string | undefined> = { ...remote };
   let retry = false;
-  const guard = async (task) => {
+  const guard = async (task: () => Promise<void>): Promise<void> => {
     try {
       await task();
     } catch (error) {
-      if (error?.code !== 'conflict') throw error;
+      if ((error as { code?: string } | null)?.code !== 'conflict') throw error;
       retry = true;
     }
   };
@@ -520,7 +554,7 @@ async function cloudPass(client, sync) {
       }),
     removeRemote: (itemKey) =>
       guard(async () => {
-        await client.remove(itemKey, remote[itemKey]);
+        await client.remove(itemKey, remote[itemKey] as string);
         delete merged[itemKey];
       }),
   });
@@ -528,7 +562,7 @@ async function cloudPass(client, sync) {
   return { changed, retry };
 }
 
-function conflictCopy(cv) {
+function conflictCopy(cv: GeneratedCv): GeneratedCv {
   const suffix = Date.now().toString(36);
   return {
     ...cv,
@@ -538,9 +572,10 @@ function conflictCopy(cv) {
   };
 }
 
-async function keepLocalBase(localBase, remoteBase) {
-  const when = (value) => (value?.savedAt ? formatDate(value.savedAt) : t('syncMain.unknownDate'));
-  const choice = await showDialog('showMessageBox', {
+async function keepLocalBase(localBase: Cv, remoteBase: Cv): Promise<boolean> {
+  const when = (value: Cv | null | undefined) =>
+    value?.savedAt ? formatDate(value.savedAt) : t('syncMain.unknownDate');
+  const choice = await showMessageBox({
     type: 'question',
     buttons: [t('syncMain.baseConflict.keepLocal'), t('syncMain.baseConflict.keepRemote')],
     defaultId: 0,

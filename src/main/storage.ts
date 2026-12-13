@@ -9,8 +9,18 @@ import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { renamedAppRepo } from '../shared/github-tags.js';
-import { getLanguage, isLanguage, languageFromTags, savedLanguage, setLanguage, t } from '../shared/i18n.js';
+import { renamedAppRepo } from '../shared/github-tags';
+import type { Cv, GeneratedCv } from '../shared/cv/types';
+import type { CvTemplate, SettingsPatch, StoredSettings } from '../shared/api';
+import {
+  getLanguage,
+  isLanguage,
+  languageFromTags,
+  savedLanguage,
+  setLanguage,
+  t,
+  type Language,
+} from '../shared/i18n';
 // Intégrés à la construction : CV d'exemple, styles et script du modèle des CV exportés.
 import sampleCvEn from '../shared/cv/sample-cv.en.json';
 import sampleCvFr from '../shared/cv/sample-cv.json';
@@ -18,9 +28,9 @@ import cvCss from '../shared/cv/template/cv.css?raw';
 import cvRuntime from '../shared/cv/template/cv-runtime.js?raw';
 
 /** CV d'exemple livré avec l'application, dans chaque langue de l'interface. */
-const BUNDLED_BASES = { en: sampleCvEn, fr: sampleCvFr };
+const BUNDLED_BASES = { en: sampleCvEn, fr: sampleCvFr } as unknown as Record<'en' | 'fr', Cv>;
 
-export const DEFAULT_SETTINGS = {
+export const DEFAULT_SETTINGS: StoredSettings = {
   // Langue de l'interface ('en' ou 'fr') ; null tant qu'elle n'a pas été choisie (nouvelle installation).
   language: null,
   autoUpdate: true,
@@ -45,45 +55,47 @@ function appDataDir() {
 }
 
 /** Dossier de la base et des CV : AppData, ou le dossier synchronisé choisi. */
-let dataRoot = null;
-function dataDir() {
+let dataRoot: string | null = null;
+function dataDir(): string {
   return dataRoot || appDataDir();
 }
 
 /** Redirige la base et les CV vers un autre dossier (null : retour à AppData). */
-export function setDataRoot(dir) {
+export function setDataRoot(dir: string | null): void {
   dataRoot = dir || null;
 }
 
-export function getAppDataDir() {
+export function getAppDataDir(): string {
   return appDataDir();
 }
 
-const cvFile = (root, id) => path.join(root, 'cvs', `${String(id).replace(/[^\w-]/g, '')}.json`);
+const cvFile = (root: string, id: unknown): string =>
+  path.join(root, 'cvs', `${String(id).replace(/[^\w-]/g, '')}.json`);
 
 const paths = {
   base: () => path.join(dataDir(), 'base.json'),
   cvs: () => path.join(dataDir(), 'cvs'),
-  cv: (id) => cvFile(dataDir(), id),
+  cv: (id: unknown) => cvFile(dataDir(), id),
   settings: () => path.join(appDataDir(), 'settings.json'),
   syncState: () => path.join(appDataDir(), 'sync-state.json'),
 };
 
-export function getDataDir() {
+export function getDataDir(): string {
   return dataDir();
 }
 
-async function readJson(file, fallback) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- contenu d'un fichier JSON enregistré
+async function readJson(file: string, fallback: any): Promise<any> {
   try {
     return JSON.parse(await fs.readFile(file, 'utf8'));
   } catch (error) {
-    if (error.code === 'ENOENT') return fallback;
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return fallback;
     throw error;
   }
 }
 
 /** Écriture atomique : fichier temporaire puis renommage. */
-async function writeJson(file, value) {
+async function writeJson(file: string, value: unknown): Promise<void> {
   await fs.mkdir(path.dirname(file), { recursive: true });
   const temporary = `${file}.${process.pid}.tmp`;
   await fs.writeFile(temporary, JSON.stringify(value, null, 2), 'utf8');
@@ -92,7 +104,7 @@ async function writeJson(file, value) {
 
 /* -- CV de référence ------------------------------------------------ */
 
-export async function readBundledBase(lang = getLanguage()) {
+export async function readBundledBase(lang: unknown = getLanguage()): Promise<Cv> {
   return structuredClone(BUNDLED_BASES[isLanguage(lang) ? lang : 'en']);
 }
 
@@ -100,7 +112,7 @@ export async function readBundledBase(lang = getLanguage()) {
  * Au premier choix de langue, le CV d'exemple écrit avant ce choix est remplacé par celui de la
  * langue choisie, tant qu'il n'a jamais été enregistré.
  */
-export async function matchSampleToLanguage(lang) {
+export async function matchSampleToLanguage(lang: string): Promise<boolean> {
   const base = await readJson(paths.base(), null);
   if (!base || base.savedAt || base.document?.lang === lang) return false;
   const sample = await readBundledBase(lang);
@@ -108,7 +120,7 @@ export async function matchSampleToLanguage(lang) {
   return true;
 }
 
-export async function readBase() {
+export async function readBase(): Promise<Cv> {
   const base = await readJson(paths.base(), null);
   if (base) return base;
   const seeded = await readBundledBase();
@@ -116,7 +128,7 @@ export async function readBase() {
   return seeded;
 }
 
-export async function writeBase(cv) {
+export async function writeBase(cv: Cv): Promise<Cv> {
   const current = await readJson(paths.base(), null);
   const next = { ...cv, revision: (current?.revision || cv.revision || 0) + 1, savedAt: new Date().toISOString() };
   await writeJson(paths.base(), next);
@@ -125,10 +137,10 @@ export async function writeBase(cv) {
 
 /* -- CV générés ----------------------------------------------------- */
 
-export async function listCvs() {
+export async function listCvs(): Promise<GeneratedCv[]> {
   await fs.mkdir(paths.cvs(), { recursive: true });
   const files = (await fs.readdir(paths.cvs())).filter((name) => name.endsWith('.json'));
-  const cvs = [];
+  const cvs: GeneratedCv[] = [];
   for (const name of files) {
     try {
       cvs.push(JSON.parse(await fs.readFile(path.join(paths.cvs(), name), 'utf8')));
@@ -139,13 +151,14 @@ export async function listCvs() {
   return cvs.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
 }
 
-export async function writeCv(cv) {
+export async function writeCv(cv: GeneratedCv): Promise<GeneratedCv> {
   if (!cv?.id) throw new Error(t('storage.cvWithoutId'));
   const now = new Date().toISOString();
   // contentUpdatedAt ne change que si le contenu affiché change (instantané ou éléments
   // masqués) : renommer ou enregistrer une publication ne compte pas comme une modification.
   const previous = await readJson(paths.cv(cv.id), null);
-  const contentKey = (value) => JSON.stringify([value?.snapshot ?? null, [...(value?.hidden || [])].sort()]);
+  const contentKey = (value: GeneratedCv | null) =>
+    JSON.stringify([value?.snapshot ?? null, [...(value?.hidden || [])].sort()]);
   const contentChanged = !previous || contentKey(previous) !== contentKey(cv);
   const saved = {
     ...cv,
@@ -156,7 +169,7 @@ export async function writeCv(cv) {
   return saved;
 }
 
-export async function deleteCv(id) {
+export async function deleteCv(id: unknown): Promise<void> {
   await fs.rm(paths.cv(id), { force: true });
 }
 
@@ -167,10 +180,10 @@ export async function deleteCv(id) {
  * la 0.10.0 (settings.json sans clé `language`, ou des données déjà là) garde le français sans rien
  * demander. Une nouvelle installation reçoit `language: null` : la fenêtre propose alors le choix, et
  * le reproposera tant qu'il n'est pas fait. En attendant, la langue du système est utilisée.
- * @param {string[]} systemTags  langues préférées du système (« fr-FR », « en-US »…)
- * @returns {string | null} la langue enregistrée, ou null si elle reste à choisir
+ * `systemTags` : langues préférées du système (« fr-FR », « en-US »…). Renvoie la langue enregistrée,
+ * ou null si elle reste à choisir.
  */
-export function initLanguage(systemTags) {
+export function initLanguage(systemTags: (string | undefined)[]): Language | null {
   const file = paths.settings();
   let stored;
   try {
@@ -193,7 +206,7 @@ export function initLanguage(systemTags) {
   return saved;
 }
 
-export async function readSettings() {
+export async function readSettings(): Promise<StoredSettings> {
   const stored = await readJson(paths.settings(), {});
   return {
     ...DEFAULT_SETTINGS,
@@ -208,7 +221,13 @@ export async function readSettings() {
   };
 }
 
-export async function writeSettings(partial) {
+/** Modification des paramètres : `sync` et `github` peuvent être partiels. */
+export type StoredSettingsPatch = Omit<SettingsPatch, 'github'> & {
+  github?: Partial<StoredSettings['github']>;
+  sync?: Partial<StoredSettings['sync']>;
+};
+
+export async function writeSettings(partial: StoredSettingsPatch): Promise<StoredSettings> {
   const current = await readSettings();
   const next = {
     ...current,
@@ -231,14 +250,14 @@ export async function writeSettings(partial) {
  * Tous les éléments synchronisés, par clé : « base » et « cv:<id> ».
  * `pristine` : la base est encore celle livrée avec l'application (jamais enregistrée).
  */
-export async function readSyncItems() {
-  const items = { base: await readBase() };
+export async function readSyncItems(): Promise<{ items: Record<string, Cv | GeneratedCv>; pristine: string[] }> {
+  const items: Record<string, Cv | GeneratedCv> = { base: await readBase() };
   for (const cv of await listCvs()) items[`cv:${cv.id}`] = cv;
   return { items, pristine: items.base.savedAt ? [] : ['base'] };
 }
 
 /** Écrit (ou supprime, si `value` est null) un élément tel quel, sans changer ses dates. */
-export async function writeSyncItem(key, value) {
+export async function writeSyncItem(key: string, value: unknown): Promise<void> {
   if (key === 'base') {
     if (value) await writeJson(paths.base(), value);
     return;
@@ -248,17 +267,23 @@ export async function writeSyncItem(key, value) {
   else await deleteCv(id);
 }
 
-export async function readSyncState() {
+/** État de la dernière synchronisation distante : empreinte de chaque élément sur le service. */
+export interface SyncState {
+  scope: string;
+  items: Record<string, string | undefined>;
+}
+
+export async function readSyncState(): Promise<SyncState | null> {
   return readJson(paths.syncState(), null);
 }
 
-export async function writeSyncState(value) {
+export async function writeSyncState(value: SyncState | null): Promise<void> {
   if (value) await writeJson(paths.syncState(), value);
   else await fs.rm(paths.syncState(), { force: true });
 }
 
 /** Le dossier contient-il déjà des données de CV Studio ? */
-export async function hasDataIn(dir) {
+export async function hasDataIn(dir: string): Promise<boolean> {
   try {
     await fs.access(path.join(dir, 'base.json'));
     return true;
@@ -268,11 +293,11 @@ export async function hasDataIn(dir) {
 }
 
 /** Copie la base et les CV d'un dossier de données vers un autre (les fichiers présents sont remplacés). */
-export async function copyData(fromDir, toDir) {
+export async function copyData(fromDir: string, toDir: string): Promise<void> {
   await fs.mkdir(path.join(toDir, 'cvs'), { recursive: true });
   const base = await readJson(path.join(fromDir, 'base.json'), null);
   if (base) await writeJson(path.join(toDir, 'base.json'), base);
-  let names = [];
+  let names: string[] = [];
   try {
     names = (await fs.readdir(path.join(fromDir, 'cvs'))).filter((name) => name.endsWith('.json'));
   } catch {
@@ -286,6 +311,6 @@ export async function copyData(fromDir, toDir) {
 
 /* -- Modèle du CV (styles et script intégrés aux pages générées) ---- */
 
-export async function readTemplate() {
+export async function readTemplate(): Promise<CvTemplate> {
   return { css: cvCss, runtime: cvRuntime };
 }

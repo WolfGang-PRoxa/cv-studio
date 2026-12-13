@@ -6,10 +6,19 @@ import { app } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 
-import { adoptLegacyLogs, createLogFile, describe, formatLine, LOG_BASE, redact } from './log-core.js';
-import { t } from '../shared/i18n.js';
+import {
+  adoptLegacyLogs,
+  createLogFile,
+  describe,
+  formatLine,
+  LOG_BASE,
+  redact,
+  type Level,
+  type LogFile,
+} from './log-core';
+import { t } from '../shared/i18n';
 
-let logFile = null;
+let logFile: LogFile | null = null;
 let home = '';
 
 /** Prépare le journal ; à appeler dès que le dossier userData est fixé. */
@@ -26,35 +35,35 @@ export function initLogger() {
   );
 }
 
-export const clean = (text) => redact(text, { home });
+export const clean = (text: unknown): string => redact(text, { home });
 
-function write(level, scope, args) {
+function write(level: Level, scope: string, args: unknown[]): void {
   const message = clean(args.map(describe).join(' '));
   const line = formatLine({ level, version: app.getVersion(), scope, message });
   if (!app.isPackaged) (level === 'INFO' ? process.stdout : process.stderr).write(line);
   logFile?.write(line);
 }
 
-export const info = (scope, ...args) => write('INFO', scope, args);
-export const warn = (scope, ...args) => write('WARN', scope, args);
-export const error = (scope, ...args) => write('ERROR', scope, args);
+export const info = (scope: string, ...args: unknown[]): void => write('INFO', scope, args);
+export const warn = (scope: string, ...args: unknown[]): void => write('WARN', scope, args);
+export const error = (scope: string, ...args: unknown[]): void => write('ERROR', scope, args);
 
 /** Entrée envoyée par la fenêtre : niveau et partie de l'application contrôlés. */
-export function writeFromRenderer(level, scope, message) {
-  const known = { error, warn, info };
+export function writeFromRenderer(level: unknown, scope: unknown, message: unknown): void {
+  const known: Record<string, typeof info> = { error, warn, info };
   const target = known[String(level)] || info;
   target(`window${scope ? `:${String(scope).slice(0, 40)}` : ''}`, String(message ?? '').slice(0, 8000));
 }
 
-export function getLogFile() {
+export function getLogFile(): string {
   return logFile?.file || path.join(app.getPath('userData'), 'logs', `${LOG_BASE}.log`);
 }
 
-export function getLogDir() {
+export function getLogDir(): string {
   return path.dirname(getLogFile());
 }
 
 /** Dernières lignes du journal (déjà sans secrets), pour un signalement. */
-export function tail(count = 50) {
+export function tail(count = 50): string[] {
   return logFile ? logFile.tail(count).map(clean) : [];
 }

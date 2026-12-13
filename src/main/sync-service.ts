@@ -7,16 +7,27 @@
 
 import crypto from 'node:crypto';
 import http from 'node:http';
-import { getLanguage, t } from '../shared/i18n.js';
+import type { AddressInfo } from 'node:net';
+import { getLanguage, t } from '../shared/i18n';
+import type { CloudAccount, SyncProvider } from '../shared/api';
 
 export const DEFAULT_SERVICE = 'https://cv.romainpiau.dev';
-export const PROVIDERS = { github: 'GitHub', google: 'Google' };
+export const PROVIDERS: Record<SyncProvider, string> = { github: 'GitHub', google: 'Google' };
+
+export const isProvider = (value: unknown): value is SyncProvider =>
+  typeof value === 'string' && Object.hasOwn(PROVIDERS, value);
 const LOCAL_PATH = '/cv-studio/retour';
 const SIGN_IN_TIMEOUT = 10 * 60 * 1000;
 
 /** Erreur du service. `code` : 'offline', 'signin' (poste déconnecté), 'conflict', 'blocked', 'quota', 'size'… */
 export class ServiceError extends Error {
-  constructor(message, { status = 0, code = '', cause } = {}) {
+  status: number;
+  code: string;
+
+  constructor(
+    message: string,
+    { status = 0, code = '', cause }: { status?: number; code?: string; cause?: unknown } = {},
+  ) {
     super(message, cause ? { cause } : undefined);
     this.name = 'ServiceError';
     this.status = status;
@@ -25,11 +36,40 @@ export class ServiceError extends Error {
 }
 
 /** Empreinte SHA-256 d'un texte (celle d'un élément : son JSON, comme hashValue). */
-export const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
+export const sha256 = (text: string): string => crypto.createHash('sha256').update(text).digest('hex');
 
-export function createClient({ base = DEFAULT_SERVICE, token = '', userAgent = 'CV-Studio', fetchImpl = fetch } = {}) {
-  async function call(method, path, { json, body, text = false } = {}) {
-    const headers = { 'User-Agent': userAgent, Accept: text ? '*/*' : 'application/json' };
+/** Réponse d'un échange de code (connexion) : clé du poste, ou identité ajoutée au compte. */
+export interface SignInResult {
+  token?: string;
+  linked?: boolean;
+  account?: { id: string; identity?: string; provider?: SyncProvider; name?: string };
+  device?: { id: string; name: string };
+  identities?: CloudAccount['identities'];
+}
+
+export interface ServiceItem {
+  key: string;
+  hash: string;
+  size: number;
+  version: number;
+  modified: string;
+}
+
+export type ServiceClient = ReturnType<typeof createClient>;
+
+export function createClient({
+  base = DEFAULT_SERVICE,
+  token = '',
+  userAgent = 'CV-Studio',
+  fetchImpl = fetch,
+}: { base?: string; token?: string; userAgent?: string; fetchImpl?: typeof fetch } = {}) {
+  async function call(
+    method: string,
+    path: string,
+    { json, body, text = false }: { json?: unknown; body?: string; text?: boolean } = {},
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- réponse JSON du service, typée par chaque méthode
+  ): Promise<any> {
+    const headers: Record<string, string> = { 'User-Agent': userAgent, Accept: text ? '*/*' : 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (json !== undefined) headers['Content-Type'] = 'application/json';
     else if (body !== undefined) headers['Content-Type'] = 'application/json; charset=utf-8';
@@ -65,38 +105,46 @@ export function createClient({ base = DEFAULT_SERVICE, token = '', userAgent = '
   }
 
   return {
-    health: () => call('GET', '/v1/health'),
-    exchange: (code, nonce) => call('POST', '/v1/auth/exchange', { json: { code, nonce } }),
+    health: (): Promise<{ version?: string; providers?: string[] }> => call('GET', '/v1/health'),
+    exchange: (code: string, nonce: string): Promise<SignInResult> =>
+      call('POST', '/v1/auth/exchange', { json: { code, nonce } }),
     /** Compte : { account, identities: [{ id, provider, name }], quota, used, devices }. */
-    account: () => call('GET', '/v1/account'),
+    account: (): Promise<CloudAccount> => call('GET', '/v1/account'),
     /** Page de connexion qui ajoute une autre identité (GitHub ou Google) au compte : { url }. */
-    linkStart: (request) => call('POST', '/v1/auth/link', { json: request }),
-    unlink: (id) => call('DELETE', `/v1/identities/${encodeURIComponent(id)}`),
-    logout: () => call('POST', '/v1/auth/logout'),
-    removeDevice: (id) => call('DELETE', `/v1/devices/${encodeURIComponent(id)}`),
+    linkStart: (request: {
+      provider: SyncProvider;
+      port: number;
+      nonce: string;
+      device: string;
+    }): Promise<{ url: string }> => call('POST', '/v1/auth/link', { json: request }),
+    unlink: (id: string): Promise<CloudAccount> => call('DELETE', `/v1/identities/${encodeURIComponent(id)}`),
+    logout: (): Promise<unknown> => call('POST', '/v1/auth/logout'),
+    removeDevice: (id: string): Promise<unknown> => call('DELETE', `/v1/devices/${encodeURIComponent(id)}`),
     /** Éléments du compte : { version, items: [{ key, hash, size, version, modified }] }. */
-    items: () => call('GET', '/v1/items'),
+    items: (): Promise<{ version: number; items: ServiceItem[] }> => call('GET', '/v1/items'),
     /** Valeur d'un élément, vérifiée par son empreinte. */
-    async read(hash) {
-      const text = await call('GET', `/v1/blobs/${hash}`, { text: true });
+    async read(hash: string | undefined): Promise<unknown> {
+      const text: string = await call('GET', `/v1/blobs/${hash}`, { text: true });
       if (sha256(text) !== hash) throw new ServiceError(t('syncService.corrupt'));
       return JSON.parse(text);
     },
     /** Envoie un élément ; `base` : empreinte actuelle sur le service selon ce poste ('' : absent). Renvoie l'empreinte. */
-    async write(key, base, value) {
+    async write(key: string, base: string, value: unknown): Promise<string> {
       const text = JSON.stringify(value);
       const hash = sha256(text);
       const query = new URLSearchParams({ key, base: base || '', hash });
       await call('PUT', `/v1/items?${query}`, { body: text });
       return hash;
     },
-    remove: (key, base) => call('DELETE', `/v1/items?${new URLSearchParams({ key, base })}`),
+    remove: (key: string, base: string): Promise<unknown> =>
+      call('DELETE', `/v1/items?${new URLSearchParams({ key, base })}`),
   };
 }
 
-function resultPage(ok, text) {
+function resultPage(ok: boolean, text: string): string {
   const title = ok ? t('syncService.page.ok') : t('syncService.page.failed');
-  const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+  const escape = (s: string) => s.replace(/[&<>"]/g, (c) => entities[c]);
   return `<!doctype html><html lang="${getLanguage()}"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>CV Studio</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef3f8;color:#17263a;
 font:16px system-ui,'Segoe UI',sans-serif}main{max-width:32rem;margin:24px;padding:28px 32px;border-radius:18px;background:#fff;
@@ -119,21 +167,30 @@ export function signIn({
   openUrl,
   signal,
   fetchImpl,
-}) {
-  if (!PROVIDERS[provider]) return Promise.reject(new ServiceError(t('syncService.unknownProvider')));
+}: {
+  base?: string;
+  provider: string;
+  device: string;
+  choose?: boolean;
+  token?: string;
+  openUrl: (url: string) => unknown;
+  signal?: AbortSignal;
+  fetchImpl?: typeof fetch;
+}): Promise<SignInResult> {
+  if (!isProvider(provider)) return Promise.reject(new ServiceError(t('syncService.unknownProvider')));
   const nonce = crypto.randomBytes(24).toString('base64url');
   return new Promise((resolve, reject) => {
     let settled = false;
-    let timer = null;
+    let timer: NodeJS.Timeout | null = null;
     const server = http.createServer((req, res) => {
-      const url = new URL(req.url, 'http://127.0.0.1');
+      const url = new URL(req.url ?? '/', 'http://127.0.0.1');
       if (url.pathname !== LOCAL_PATH) {
         res.writeHead(404).end();
         return;
       }
+      const received = url.searchParams.get('nonce');
       const sameNonce =
-        url.searchParams.get('nonce')?.length === nonce.length &&
-        crypto.timingSafeEqual(Buffer.from(url.searchParams.get('nonce')), Buffer.from(nonce));
+        received?.length === nonce.length && crypto.timingSafeEqual(Buffer.from(received), Buffer.from(nonce));
       const code = url.searchParams.get('code');
       if (!sameNonce || !code || settled) {
         res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -160,15 +217,15 @@ export function signIn({
         });
     });
 
-    function finish(error, result) {
+    function finish(error: unknown, result?: SignInResult): void {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
       // Laisse partir la page de résultat avant de fermer le serveur.
       setTimeout(() => server.close(), 1000).unref?.();
       if (error) reject(error);
-      else resolve(result);
+      else resolve(result as SignInResult);
     }
     const onAbort = () => finish(new ServiceError(t('syncService.cancelled'), { code: 'cancelled' }));
     if (signal?.aborted) {
@@ -184,8 +241,8 @@ export function signIn({
 
     server.on('error', (error) => finish(new ServiceError(t('syncService.connectFailed', { error: error.message }))));
     server.listen(0, '127.0.0.1', async () => {
-      const port = server.address().port;
-      let url;
+      const { port } = server.address() as AddressInfo;
+      let url: string;
       if (token) {
         try {
           ({ url } = await createClient({ base, token, fetchImpl }).linkStart({ provider, port, nonce, device }));
@@ -201,7 +258,7 @@ export function signIn({
       try {
         await openUrl(url);
       } catch (error) {
-        finish(new ServiceError(t('syncService.browserFailed', { error: error.message })));
+        finish(new ServiceError(t('syncService.browserFailed', { error: (error as Error).message })));
       }
     });
   });
