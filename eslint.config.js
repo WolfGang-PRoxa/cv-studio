@@ -29,11 +29,6 @@ export default defineConfig(
     rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'warn' },
   },
   {
-    // Script intégré tel quel à chaque CV exporté.
-    files: ['src/shared/cv/template/**/*.js'],
-    languageOptions: { sourceType: 'script', globals: globals.browser },
-  },
-  {
     // Tests de mise en page : une partie du code s'exécute dans la fenêtre.
     files: ['test-ui/**'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },

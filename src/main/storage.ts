@@ -25,7 +25,7 @@ import {
 import sampleCvEn from '../shared/cv/sample-cv.en.json';
 import sampleCvFr from '../shared/cv/sample-cv.json';
 import cvCss from '../shared/cv/template/cv.css?raw';
-import cvRuntime from '../shared/cv/template/cv-runtime.js?raw';
+import cvRuntime from '../shared/cv/template/cv-runtime.ts?script';
 
 /** CV d'exemple livré avec l'application, dans chaque langue de l'interface. */
 const BUNDLED_BASES = { en: sampleCvEn, fr: sampleCvFr } as unknown as Record<'en' | 'fr', Cv>;

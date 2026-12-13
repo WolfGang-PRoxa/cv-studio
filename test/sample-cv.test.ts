@@ -12,11 +12,11 @@ import { suggestTag, validateCvTag } from '../src/shared/github-tags';
 import { planSync } from '../src/shared/sync-merge';
 import * as sc from '../src/main/shortcut-rules';
 import type { LinkInfo } from '../src/main/shortcut-rules';
+import runtime from '../src/shared/cv/template/cv-runtime.ts?script';
 
 const read = (file: string) => fs.readFileSync(new URL(`../src/shared/cv/${file}`, import.meta.url), 'utf8');
 const base: Cv = JSON.parse(read('sample-cv.json'));
 const css = read('template/cv.css');
-const runtime = read('template/cv-runtime.js');
 
 describe('CV d’exemple', () => {
   it('a des identifiants uniques', () => {

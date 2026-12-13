@@ -1,10 +1,25 @@
+// Script intégré à chaque CV exporté et à l'aperçu de l'application. Compilé seul, sans import,
+// en une fonction immédiatement exécutée (scripts/cv-runtime-plugin.ts, import `?script`).
+
+declare global {
+  interface Window {
+    cvSetTheme?: (theme: string, save?: boolean) => void;
+    cvOpenDetail?: (key: string) => void;
+  }
+}
+
+/** Bouton de copie : retient son minuteur de retour visuel. */
+type CopyButton = HTMLElement & { feedbackTimer?: number };
+/** Message échangé avec la fenêtre de l'application, dans l'aperçu. */
+type PreviewMessage = { type?: string; enabled?: boolean; key?: string; theme?: string };
+
 (() => {
   const root = document.documentElement;
   const settings = root.dataset;
   root.classList.add('js');
 
   // Textes fixes dans la langue du CV, intégrés par le générateur (anglais s'ils manquent).
-  const texts = {
+  const texts: Record<string, string> = {
     copied: 'Copied!',
     copiedToClipboard: 'Copied to the clipboard',
     copyFailed: 'Copy failed',
@@ -29,7 +44,7 @@
   }
 
   // Animations d'apparition des rubriques.
-  const revealItems = document.querySelectorAll('.reveal');
+  const revealItems = document.querySelectorAll<HTMLElement>('.reveal');
   const revealStagger = Number(settings.revealStagger || 65);
   if ('IntersectionObserver' in window && settings.reveal !== 'none') {
     const observer = new IntersectionObserver(
@@ -52,7 +67,7 @@
   }
 
   // Copie du téléphone et de l'adresse e-mail avec retour visuel.
-  async function copyToClipboard(value) {
+  async function copyToClipboard(value: string) {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(value);
       return;
@@ -69,12 +84,12 @@
     if (!copied) throw new Error(texts.copyUnavailable);
   }
 
-  document.querySelectorAll('.copy-button').forEach((button) => {
-    const restingLabel = button.getAttribute('aria-label');
+  document.querySelectorAll<CopyButton>('.copy-button').forEach((button) => {
+    const restingLabel = button.getAttribute('aria-label') ?? '';
     button.addEventListener('click', async () => {
-      const feedback = button.querySelector('.copy-feedback');
+      const feedback = button.querySelector('.copy-feedback') as HTMLElement;
       try {
-        await copyToClipboard(button.dataset.copy);
+        await copyToClipboard(button.dataset.copy ?? '');
         button.classList.remove('copy-error');
         button.classList.add('is-copied');
         feedback.textContent = texts.copied;
@@ -96,15 +111,16 @@
   // Bascule entre le mode jour et le mode nuit.
   const themeButton = document.getElementById('toggle-theme');
   if (themeButton) {
-    const moonIcon = themeButton.querySelector('.moon-icon');
-    const sunIcon = themeButton.querySelector('.sun-icon');
-    const setTheme = (theme, save = true) => {
+    const moonIcon = themeButton.querySelector('.moon-icon') as SVGElement & { hidden: boolean };
+    const sunIcon = themeButton.querySelector('.sun-icon') as SVGElement & { hidden: boolean };
+    const label = themeButton.querySelector('.rail-label') as HTMLElement;
+    const setTheme = (theme: string, save = true) => {
       const isDark = theme === 'dark';
       root.dataset.theme = isDark ? 'dark' : 'light';
       themeButton.setAttribute('aria-pressed', String(isDark));
       themeButton.setAttribute('aria-label', isDark ? texts.switchToLight : texts.switchToDark);
       themeButton.title = isDark ? texts.switchToLight : texts.switchToDark;
-      themeButton.querySelector('.rail-label').textContent = isDark ? texts.lightMode : texts.darkMode;
+      label.textContent = isDark ? texts.lightMode : texts.darkMode;
       moonIcon.hidden = isDark;
       sunIcon.hidden = !isDark;
       if (save) {
@@ -128,7 +144,7 @@
 
   // Légère inclinaison 3D de la carte du CV selon la position de la souris.
   // Réservée aux souris (pas au tactile) et désactivée si l'utilisateur réduit les animations.
-  const resumeCard = document.querySelector('.resume');
+  const resumeCard = document.querySelector<HTMLElement>('.resume');
   if (resumeCard && settings.tilt !== 'off') {
     const tiltQuery = window.matchMedia(
       '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
@@ -137,13 +153,13 @@
     const TILT_MAX_Y = Number(settings.tiltY || 2.2); // degrés : bascule gauche / droite
     const tiltTarget = { x: 0, y: 0 };
     const tiltCurrent = { x: 0, y: 0 };
-    let tiltPointer = null;
+    let tiltPointer: { x: number; y: number } | null = null;
     let tiltOriginY = 0;
-    let tiltFrame = null;
+    let tiltFrame: number | null = null;
     let tiltLastTime = 0;
     let tiltReady = false; // attend la fin de l'animation d'arrivée de la carte
 
-    const clamp01 = (value) => Math.min(Math.max(value, 0), 1);
+    const clamp01 = (value: number) => Math.min(Math.max(value, 0), 1);
 
     const updateTiltTarget = () => {
       tiltTarget.x = tiltTarget.y = 0;
@@ -166,7 +182,7 @@
       if (tiltFrame === null) tiltFrame = requestAnimationFrame(renderTilt);
     };
 
-    function renderTilt(time) {
+    const renderTilt = (time: number) => {
       tiltFrame = null;
       updateTiltTarget();
       // Lissage indépendant de la fréquence de l'écran (60 Hz, 144 Hz…).
@@ -174,7 +190,7 @@
       tiltLastTime = time;
       const ease = 1 - Math.pow(0.88, elapsed / 16.7);
       let settled = true;
-      for (const key of ['x', 'y']) {
+      for (const key of ['x', 'y'] as const) {
         tiltCurrent[key] += (tiltTarget[key] - tiltCurrent[key]) * ease;
         if (Math.abs(tiltTarget[key] - tiltCurrent[key]) > 0.005) settled = false;
         else tiltCurrent[key] = tiltTarget[key];
@@ -195,7 +211,7 @@
 
       if (settled) tiltLastTime = 0;
       else requestTilt();
-    }
+    };
 
     resumeCard.addEventListener('pointermove', (event) => {
       if (event.pointerType !== 'mouse') return;
@@ -230,18 +246,19 @@
   // Ouverture des fiches détaillées associées aux cartes.
   const detailModal = document.getElementById('detail-modal');
   if (detailModal) {
-    const detailDialog = detailModal.querySelector('.detail-dialog');
-    const detailBody = document.getElementById('detail-body');
-    const detailClose = document.getElementById('detail-close');
-    const detailBack = document.getElementById('detail-back');
-    const detailTitle = document.getElementById('detail-title');
-    const detailKicker = document.getElementById('detail-kicker');
-    const detailSubtitle = document.getElementById('detail-subtitle');
-    let activeDetailTrigger = null;
-    let modalCloseTimer = null;
+    const byId = (id: string) => document.getElementById(id) as HTMLElement;
+    const detailDialog = detailModal.querySelector('.detail-dialog') as HTMLElement;
+    const detailBody = byId('detail-body');
+    const detailClose = byId('detail-close');
+    const detailBack = byId('detail-back');
+    const detailTitle = byId('detail-title');
+    const detailKicker = byId('detail-kicker');
+    const detailSubtitle = byId('detail-subtitle');
+    let activeDetailTrigger: HTMLElement | null = null;
+    let modalCloseTimer: number | undefined;
 
-    const openDetail = (trigger) => {
-      const template = document.getElementById(`detail-${trigger.dataset.detail}`);
+    const openDetail = (trigger: HTMLElement) => {
+      const template = document.getElementById(`detail-${trigger.dataset.detail}`) as HTMLTemplateElement | null;
       if (!template) return;
       window.clearTimeout(modalCloseTimer);
       activeDetailTrigger = trigger;
@@ -274,11 +291,11 @@
       }, 360);
     };
 
-    document.querySelectorAll('[data-detail]').forEach((card) => {
+    document.querySelectorAll<HTMLElement>('[data-detail]').forEach((card) => {
       card.addEventListener('click', (event) => {
         if (root.classList.contains('cv-preview-select')) return;
         // Les éventuels contrôles placés dans une carte gardent leur propre comportement.
-        if (event.target.closest('a, button, input, select, textarea')) return;
+        if ((event.target as Element).closest('a, button, input, select, textarea')) return;
         openDetail(card);
       });
       card.addEventListener('keydown', (event) => {
@@ -301,7 +318,9 @@
       }
       if (event.key === 'Tab') {
         const focusable = [
-          ...detailDialog.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+          ...detailDialog.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
         ].filter((el) => !el.hasAttribute('hidden'));
         if (!focusable.length) return;
         const first = focusable[0];
@@ -318,7 +337,7 @@
 
     // Aperçu de l'éditeur : ouverture d'une fiche détaillée à la demande.
     window.cvOpenDetail = (key) => {
-      const trigger = document.querySelector(`[data-detail="${key}"]`);
+      const trigger = document.querySelector<HTMLElement>(`[data-detail="${key}"]`);
       if (trigger) openDetail(trigger);
     };
   }
@@ -333,10 +352,11 @@
   // défilement entre deux rendus et permet de sélectionner un élément.
   // ------------------------------------------------------------------
   if (root.classList.contains('cv-preview')) {
-    const post = (message) => window.parent.postMessage({ source: 'cv-preview', ...message }, '*');
+    const post = (message: PreviewMessage & { y?: number; id?: string }) =>
+      window.parent.postMessage({ source: 'cv-preview', ...message }, '*');
     const initialScroll = Number(settings.initialScroll || 0);
     if (initialScroll) window.scrollTo(0, initialScroll);
-    let scrollTimer = null;
+    let scrollTimer: number | undefined;
     window.addEventListener(
       'scroll',
       () => {
@@ -359,7 +379,7 @@
       'click',
       (event) => {
         if (!root.classList.contains('cv-preview-select')) return;
-        const target = event.target.closest('[data-cv-id]');
+        const target = (event.target as Element).closest<HTMLElement>('[data-cv-id]');
         event.preventDefault();
         event.stopPropagation();
         if (target) post({ type: 'select', id: target.dataset.cvId });
@@ -367,15 +387,17 @@
       true,
     );
 
-    window.addEventListener('message', (event) => {
+    window.addEventListener('message', (event: MessageEvent<PreviewMessage | null>) => {
       const data = event.data || {};
       if (data.type === 'select-mode') root.classList.toggle('cv-preview-select', Boolean(data.enabled));
-      if (data.type === 'open-detail' && window.cvOpenDetail) window.cvOpenDetail(data.key);
+      if (data.type === 'open-detail' && window.cvOpenDetail) window.cvOpenDetail(data.key ?? '');
       if (data.type === 'theme') {
-        if (window.cvSetTheme) window.cvSetTheme(data.theme, false);
+        if (window.cvSetTheme) window.cvSetTheme(data.theme ?? 'light', false);
         else root.dataset.theme = data.theme;
       }
     });
     post({ type: 'ready' });
   }
 })();
+
+export {};
