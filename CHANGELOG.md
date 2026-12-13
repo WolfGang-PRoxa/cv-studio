@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-13
+
 ### Changed
 
 - The app is rewritten in TypeScript, with a React interface built by electron-vite. It looks and works as before: same views, same data, same settings, same sync and updates. The code is now checked by the TypeScript compiler, and the interface has usage tests for each view, run in the real window.
