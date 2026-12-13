@@ -35,6 +35,8 @@ export interface PreviewProps {
   scrollToFocus?: number;
   /** Rendu sans attendre (sinon après une courte pause, pendant la saisie). */
   immediate?: boolean;
+  /** À changer quand `cv` a été modifié sur place (copie de travail). */
+  version?: number;
   /** Affiche le bouton de sélection d'un élément dans l'aperçu. */
   selectable?: boolean;
   onSelect?: (id: string) => void;
@@ -51,6 +53,7 @@ export function Preview({
   focusId = null,
   scrollToFocus = 0,
   immediate = false,
+  version = 0,
   selectable = false,
   onSelect,
   extra,
@@ -182,7 +185,7 @@ export function Preview({
     if (immediate) renderNow();
     else state.renderTimer = window.setTimeout(() => renderNow(), 180);
     requestAnimationFrame(layout);
-  }, [cv, hiddenKey, focusId, scrollToFocus, immediate, renderNow, layout]);
+  }, [cv, hiddenKey, focusId, scrollToFocus, immediate, version, renderNow, layout]);
 
   // Panneau de nouveau affiché : le cadre reprend sa taille.
   useEffect(() => {

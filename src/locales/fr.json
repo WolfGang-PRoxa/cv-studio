@@ -150,6 +150,7 @@
   "generator.referenceTextIs": "Texte du CV de référence : {text}",
   "generator.saved": "CV enregistré",
   "generator.showAll": "Tout afficher",
+  "generator.showElement": "Afficher : {label}",
   "generator.useReference": "Reprendre le texte de référence",
   "github.cannotPublish": "Publication impossible : {error}",
   "github.checking": "Vérification de la connexion…",
