@@ -1,6 +1,6 @@
 // Coque de l'application : barre latérale, bandeau de mise à jour, vue affichée.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 
 import { getLanguage, LANGUAGE_NAMES, LANGUAGES, t, type Language } from '../shared/i18n';
 import iconUrl from './assets/icon.png';
@@ -16,7 +16,7 @@ import { toast } from './ui/toast';
 import { Editor } from './views/Editor';
 import { Generator } from './views/Generator';
 import { Library } from './views/Library';
-import * as settingsView from './views/settings.js';
+import { Settings } from './views/Settings';
 
 export type ViewName = 'library' | 'editor' | 'settings' | 'generator';
 export type ViewParams = Record<string, unknown>;
@@ -29,24 +29,18 @@ export interface ViewProps {
   setDirty: (dirty: boolean) => void;
 }
 
-/** Vue écrite avant React : `mount` remplit le conteneur et renvoie de quoi la retirer. */
-interface LegacyModule {
-  mount: (container: HTMLElement, params: ViewParams, ctx: ViewProps) => (() => void) | void;
-}
-
 interface ViewDef {
   /** Entrée de la barre latérale (absente : vue ouverte depuis une autre). */
   nav?: { label: string; icon: UiIconName };
   /** Entrée de la barre latérale mise en valeur pendant cette vue. */
   parent?: ViewName;
-  component?: ComponentType<ViewProps>;
-  legacy?: LegacyModule;
+  component: ComponentType<ViewProps>;
 }
 
 const VIEWS: Record<ViewName, ViewDef> = {
   library: { nav: { label: t('nav.library'), icon: 'files' }, component: Library },
   editor: { nav: { label: t('nav.editor'), icon: 'edit' }, component: Editor },
-  settings: { nav: { label: t('nav.settings'), icon: 'settings' }, legacy: settingsView as LegacyModule },
+  settings: { nav: { label: t('nav.settings'), icon: 'settings' }, component: Settings },
   generator: { parent: 'library', component: Generator },
 };
 
@@ -98,20 +92,6 @@ function chooseLanguage(): Promise<Language | null> {
 }
 
 /* -- Vues -------------------------------------------------------------- */
-
-/** Vue écrite avant React, montée dans son propre conteneur. */
-function LegacyViewHost({ module, className, ...props }: ViewProps & { module: LegacyModule; className: string }) {
-  const host = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const unmount = module.mount(host.current as HTMLDivElement, props.params, props);
-    return () => {
-      unmount?.();
-    };
-    // Montée une seule fois : chaque navigation crée un nouvel hôte (clé).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return <div ref={host} id="view" className={className} />;
-}
 
 function UpdateBanner() {
   const status = useAppState((s) => s.update, ['update']);
@@ -222,15 +202,13 @@ export function App() {
   let content;
   if (phase.step === 'failed') content = <LoadError error={phase.error} />;
   else if (!current || !view || !viewProps || phase.step !== 'ready') content = <div id="view" className="view" />;
-  else if (view.component) {
+  else {
     const Component = view.component;
     content = (
       <div key={current.key} id="view" className={className}>
         <Component {...viewProps} />
       </div>
     );
-  } else if (view.legacy) {
-    content = <LegacyViewHost key={current.key} module={view.legacy} className={className} {...viewProps} />;
   }
 
   return (
