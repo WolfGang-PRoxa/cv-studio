@@ -105,7 +105,9 @@ Requirements: Node.js 22 or later.
 
 ```bash
 npm ci             # dependencies, without changing package-lock.json
-npm start          # runs the app in development mode
+npm run dev        # runs the app in development mode (the window reloads on each change)
+npm start          # builds the app into out/ and runs it as it will be installed
+npm run build      # builds main process, preload and interface into out/ (electron-vite)
 npm run format     # formats all the code with Prettier
 npm run lint       # analyzes the code with ESLint
 npm run check      # Prettier (check), ESLint, then scripts/check.mjs: syntax, ids, rendering, hiding
@@ -142,7 +144,7 @@ The workflow then:
 - in a separate job, the only one allowed to write to the repository, creates the `vX.Y.Z` release as a draft with the installer, its block map (`.blockmap`, for differential updates) and `latest.yml`, which installed apps read, then publishes it and marks it “Latest”;
 - checks that the three files are on the release and not empty.
 
-`npm run dist` still builds an installer in `dist/` to test it on the PC.
+`npm run dist` still builds an installer in `dist/` to test it on the PC. Without a PC at hand, the **Test installer** workflow (Actions › Test installer › Run workflow) builds the same installer from any branch and keeps it 7 days as a workflow artifact, without publishing anything.
 
 If the workflow fails:
 

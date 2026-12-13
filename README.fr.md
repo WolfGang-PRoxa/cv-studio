@@ -105,7 +105,9 @@ Prérequis : Node.js 22 ou plus récent.
 
 ```bash
 npm ci             # dépendances, sans modifier package-lock.json
-npm start          # lance l'application en mode développement
+npm run dev        # lance l'application en mode développement (la fenêtre se recharge à chaque modification)
+npm start          # construit l'application dans out/ et la lance telle qu'elle sera installée
+npm run build      # construit processus principal, préchargement et interface dans out/ (electron-vite)
 npm run format     # met en forme tout le code avec Prettier
 npm run lint       # analyse le code avec ESLint
 npm run check      # Prettier (vérification), ESLint, puis scripts/check.mjs : syntaxe, identifiants, rendu, masquage
@@ -142,7 +144,7 @@ Le workflow, ensuite :
 - dans un job séparé, le seul autorisé à écrire dans le dépôt, crée la release `vX.Y.Z` en brouillon avec l'installeur, sa carte de blocs (`.blockmap`, pour les mises à jour différentielles) et `latest.yml`, que les applications installées consultent, puis la publie et la marque « Latest » ;
 - vérifie que les trois fichiers sont présents dans la release et non vides.
 
-`npm run dist` construit toujours un installeur dans `dist/` pour le tester sur le PC.
+`npm run dist` construit toujours un installeur dans `dist/` pour le tester sur le PC. Sans PC sous la main, le workflow **Test installer** (Actions › Test installer › Run workflow) construit le même installeur depuis n'importe quelle branche et le garde 7 jours en artefact, sans rien publier.
 
 En cas d'échec du workflow :
 

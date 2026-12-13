@@ -1,0 +1,35 @@
+# Builds a Windows installer to try on a PC before a release, from any branch, by hand
+# (Actions › Test installer › Run workflow). Nothing is published: the installer is a
+# workflow artifact, kept 7 days. Installed apps never see it, so it cannot reach other users.
+name: Test installer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - name: Build the installer
+        run: |
+          npx electron-vite build
+          npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CV-Studio-test-installer
+          path: dist/CV-Studio-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 7

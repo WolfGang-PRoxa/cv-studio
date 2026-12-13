@@ -8,16 +8,17 @@ import { app } from 'electron';
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { renamedAppRepo } from '../shared/github-tags.js';
 import { getLanguage, isLanguage, languageFromTags, savedLanguage, setLanguage, t } from '../shared/i18n.js';
+// Intégrés à la construction : CV d'exemple, styles et script du modèle des CV exportés.
+import sampleCvEn from '../shared/cv/sample-cv.en.json';
+import sampleCvFr from '../shared/cv/sample-cv.json';
+import cvCss from '../shared/cv/template/cv.css?raw';
+import cvRuntime from '../shared/cv/template/cv-runtime.js?raw';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-export const SHARED_DIR = path.join(here, '..', 'shared');
 /** CV d'exemple livré avec l'application, dans chaque langue de l'interface. */
-const bundledBaseFile = (lang) =>
-  path.join(SHARED_DIR, 'cv', lang === 'fr' ? 'sample-cv.json' : `sample-cv.${lang}.json`);
+const BUNDLED_BASES = { en: sampleCvEn, fr: sampleCvFr };
 
 export const DEFAULT_SETTINGS = {
   // Langue de l'interface ('en' ou 'fr') ; null tant qu'elle n'a pas été choisie (nouvelle installation).
@@ -92,7 +93,7 @@ async function writeJson(file, value) {
 /* -- CV de référence ------------------------------------------------ */
 
 export async function readBundledBase(lang = getLanguage()) {
-  return JSON.parse(await fs.readFile(bundledBaseFile(isLanguage(lang) ? lang : 'en'), 'utf8'));
+  return structuredClone(BUNDLED_BASES[isLanguage(lang) ? lang : 'en']);
 }
 
 /**
@@ -286,10 +287,5 @@ export async function copyData(fromDir, toDir) {
 /* -- Modèle du CV (styles et script intégrés aux pages générées) ---- */
 
 export async function readTemplate() {
-  const dir = path.join(SHARED_DIR, 'cv', 'template');
-  const [css, runtime] = await Promise.all([
-    fs.readFile(path.join(dir, 'cv.css'), 'utf8'),
-    fs.readFile(path.join(dir, 'cv-runtime.js'), 'utf8'),
-  ]);
-  return { css, runtime };
+  return { css: cvCss, runtime: cvRuntime };
 }

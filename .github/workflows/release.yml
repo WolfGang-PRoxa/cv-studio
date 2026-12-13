@@ -53,7 +53,9 @@ jobs:
 
       # NSIS installer + blockmap + latest.yml (read by electron-updater).
       - name: Build the installer
-        run: npx electron-builder --win --publish never
+        run: |
+          npx electron-vite build
+          npx electron-builder --win --publish never
       - name: Check latest.yml
         shell: bash
         run: |

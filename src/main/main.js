@@ -16,6 +16,7 @@ import { issueUrl } from '../shared/report.js';
 import { describeDisplays, initialWindowState, MIN_HEIGHT, MIN_WIDTH } from './window-bounds.js';
 import { checkForUpdates, getUpdateStatus, initUpdater, installUpdateNow } from './updater.js';
 import { getLanguage, isLanguage, setLanguage, t } from '../shared/i18n.js';
+import windowIcon from '../renderer/assets/icon.png?asset';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -123,9 +124,9 @@ async function createWindow(settings) {
     show: false,
     title: 'CV Studio',
     backgroundColor: '#eef2f7',
-    icon: path.join(here, '..', 'renderer', 'assets', 'icon.png'),
+    icon: windowIcon,
     webPreferences: {
-      preload: path.join(here, 'preload.cjs'),
+      preload: path.join(here, '..', 'preload', 'index.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -171,7 +172,9 @@ async function createWindow(settings) {
     mainWindow = null;
   });
 
-  await mainWindow.loadFile(path.join(here, '..', 'renderer', 'index.html'));
+  // En développement (npm run dev), la page vient du serveur de Vite.
+  if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) await mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL);
+  else await mainWindow.loadFile(path.join(here, '..', 'renderer', 'index.html'));
 
   if (!app.isPackaged && process.env.CV_STUDIO_SCREENSHOT) captureAndQuit(process.env.CV_STUDIO_SCREENSHOT);
 }
