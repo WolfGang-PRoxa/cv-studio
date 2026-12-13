@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 
-import { scriptPlugin } from './scripts/cv-runtime-plugin';
+import { scriptPlugin } from './scripts/cv-runtime-plugin.ts';
 
 /**
  * Trois morceaux construits dans out/ :

@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-import { scriptPlugin } from './scripts/cv-runtime-plugin';
+import { scriptPlugin } from './scripts/cv-runtime-plugin.ts';
 
 // Tests sans interface (npm test). Les tests de mise en page, dans la vraie fenêtre, sont à part
 // (test-ui/, npm run test:layout).
