@@ -1,7 +1,6 @@
 // Petits utilitaires d'interface : création d'éléments, icônes, notifications, dialogues.
 // (Pour les vues pas encore converties en React.)
 
-import { formatDate as formatLocalDate, t } from '../../shared/i18n.js';
 import { openDialogElement } from '../ui/dialog';
 import { uiIconSvg } from '../ui/icons';
 
@@ -103,14 +102,7 @@ export function debounce(fn, delay) {
   return debounced;
 }
 
-export function formatDate(iso) {
-  if (!iso) return '';
-  const date = new Date(iso);
-  return t('date.at', {
-    date: formatLocalDate(date, { day: 'numeric', month: 'long', year: 'numeric' }),
-    time: formatLocalDate(date, { hour: '2-digit', minute: '2-digit' }),
-  });
-}
+export { formatDateTime as formatDate } from '../ui/format';
 
 export function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {

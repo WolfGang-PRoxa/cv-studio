@@ -13,9 +13,9 @@ import { appContext, errorMessage, logEntry } from './ui/errors';
 import { Icon } from './ui/Icon';
 import type { UiIconName } from './ui/icons';
 import { toast } from './ui/toast';
-import * as libraryView from './views/library.js';
 import * as generatorView from './views/generator.js';
 import * as editorView from './views/editor.js';
+import { Library } from './views/Library';
 import * as settingsView from './views/settings.js';
 
 export type ViewName = 'library' | 'editor' | 'settings' | 'generator';
@@ -44,7 +44,7 @@ interface ViewDef {
 }
 
 const VIEWS: Record<ViewName, ViewDef> = {
-  library: { nav: { label: t('nav.library'), icon: 'files' }, legacy: libraryView as LegacyModule },
+  library: { nav: { label: t('nav.library'), icon: 'files' }, component: Library },
   editor: { nav: { label: t('nav.editor'), icon: 'edit' }, legacy: editorView as LegacyModule },
   settings: { nav: { label: t('nav.settings'), icon: 'settings' }, legacy: settingsView as LegacyModule },
   generator: { parent: 'library', legacy: generatorView as LegacyModule },

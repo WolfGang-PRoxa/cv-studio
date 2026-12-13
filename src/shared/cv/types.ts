@@ -5,6 +5,8 @@
 // type statique reste donc ouvert (`CvObject`) ; les parties fixes du CV (document, en-tête, réglages)
 // sont, elles, entièrement typées.
 
+import type { CvRelease } from '../api';
+
 /** Valeur d'un champ décrit par le schéma (texte, nombre, booléen, liste, objet…). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- forme décrite par le schéma à l'exécution
 export type SchemaValue = any;
@@ -96,6 +98,10 @@ export interface GeneratedCv {
   createdAt?: string;
   updatedAt?: string;
   baseRevision?: number;
+  /** Dernière modification du contenu (nom exclu). */
+  contentUpdatedAt?: string;
+  /** Publications sur GitHub. */
+  releases?: CvRelease[];
   [field: string]: SchemaValue;
 }
 

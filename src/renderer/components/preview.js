@@ -4,6 +4,7 @@
 import { h, uiIcon } from '../lib/dom.js';
 import { renderHtml } from '../lib/state.js';
 import { t } from '../../shared/i18n.js';
+import { previewPrefs } from './preview-prefs';
 
 const DEVICES = [
   { value: 'wide', label: t('preview.device.wide'), width: 1700 },
@@ -12,17 +13,14 @@ const DEVICES = [
   { value: 'mobile', label: t('preview.device.mobile'), width: 400 },
 ];
 
-let preferredDevice = 'wide';
-let preferredTheme = 'light';
-
 /**
  * @param {object} options
  * @param {boolean} [options.selectable]  Affiche le bouton de sélection dans l'aperçu.
  * @param {(id: string) => void} [options.onSelect]
  */
 export function createPreview({ selectable = false, onSelect } = {}) {
-  let device = preferredDevice;
-  let theme = preferredTheme;
+  let device = previewPrefs.device;
+  let theme = previewPrefs.theme;
   let selectMode = false;
   let lastScroll = 0;
   let current = null; // { cv, options }
@@ -44,7 +42,7 @@ export function createPreview({ selectable = false, onSelect } = {}) {
       class: 'input input--small',
       title: t('preview.deviceTitle'),
       onChange: (event) => {
-        device = preferredDevice = event.target.value;
+        device = previewPrefs.device = event.target.value;
         layout();
       },
     },
@@ -56,7 +54,7 @@ export function createPreview({ selectable = false, onSelect } = {}) {
     class: 'btn btn--ghost btn--small',
     title: t('preview.themeTitle'),
     onClick: () => {
-      theme = preferredTheme = theme === 'dark' ? 'light' : 'dark';
+      theme = previewPrefs.theme = theme === 'dark' ? 'light' : 'dark';
       syncThemeButton();
       post({ type: 'theme', theme });
     },
@@ -144,7 +142,7 @@ export function createPreview({ selectable = false, onSelect } = {}) {
     if (data.type === 'select' && onSelect) onSelect(data.id);
     if (data.type === 'theme' && (data.theme === 'dark' || data.theme === 'light')) {
       // Bouton jour / nuit de la page du CV : la barre d'outils et les prochains rendus suivent.
-      theme = preferredTheme = data.theme;
+      theme = previewPrefs.theme = data.theme;
       syncThemeButton();
     }
     if (data.type === 'ready' && selectMode) post({ type: 'select-mode', enabled: true });

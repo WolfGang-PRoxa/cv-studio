@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes } from 'react';
 import { Icon } from './Icon';
 import type { UiIconName } from './icons';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'ghost-danger';
 
 interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> {
   icon?: UiIconName;
