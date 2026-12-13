@@ -20,7 +20,7 @@
     "lint": "eslint .",
     "check": "prettier --check . && eslint . && npm run typecheck",
     "test": "vitest run",
-    "test:layout": "electron-vite build && node --test test-ui/*.test.mjs",
+    "test:layout": "electron-vite build && node --test --test-concurrency=1 test-ui/*.test.mjs",
     "dist": "electron-vite build && electron-builder --win --publish never",
     "release": "node scripts/release.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"

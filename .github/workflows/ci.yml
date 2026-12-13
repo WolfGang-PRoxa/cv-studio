@@ -31,4 +31,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Binaire d'Electron en place avant les tests (sinon téléchargé au premier lancement, pendant
+      # qu'un autre test essaie déjà de le démarrer : « spawn ETXTBSY »).
+      - run: node node_modules/electron/install.js
       - run: xvfb-run -a -s "-screen 0 2600x1500x24" npm run test:layout
