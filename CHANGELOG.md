@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-21
+
 ### Added
 
 - Keyboard shortcuts for the whole window, as in the other WolfGang-PRoxa desktop apps: `F1` shows the help (the **Help** card of the settings), `Ctrl` + `,` opens or closes the settings, `Ctrl` + `W` closes the window. They also work with the focus in the CV preview, and do nothing behind a dialog.

@@ -8,6 +8,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-21
+
 ### Ajouts
 
 - Des raccourcis clavier pour toute la fenêtre, comme dans les autres applications de bureau de WolfGang-PRoxa : `F1` affiche l'aide (la carte **Aide** des paramètres), `Ctrl` + `,` ouvre ou ferme les paramètres, `Ctrl` + `W` ferme la fenêtre. Ils marchent aussi quand le focus est dans l'aperçu du CV, et ne font rien derrière une fenêtre de dialogue.
