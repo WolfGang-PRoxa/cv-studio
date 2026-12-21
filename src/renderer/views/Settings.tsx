@@ -16,6 +16,7 @@ import { confirmDialog } from '../ui/dialog';
 import { Icon } from '../ui/Icon';
 import type { UiIconName } from '../ui/icons';
 import { toast } from '../ui/toast';
+import type { ViewProps } from '../App';
 import { GithubCard } from './settings/GithubCard';
 import { ShortcutsCard } from './settings/ShortcutsCard';
 import { SyncCard } from './settings/SyncCard';
@@ -162,6 +163,21 @@ function WindowCard() {
   return (
     <section className="card">
       <CardHead icon="monitor" title={t('window.title')} subtitle={t('window.subtitle')} />
+      <label className="field field--inline">
+        <input
+          type="checkbox"
+          className="switch"
+          checked={state.settings.window.closeToTray}
+          onChange={async (event) => {
+            const on = event.target.checked;
+            await saveSettings({ window: { closeToTray: on } });
+            toast(on ? t('window.closeToTrayOn') : t('window.closeToTrayOff'));
+          }}
+        />
+        <span className="field-label">{t('window.closeToTray')}</span>
+      </label>
+      <p className="field-hint">{t('window.closeToTrayHint')}</p>
+      <h3 className="card-subtitle">{t('window.atLaunch')}</h3>
       <div className="radio-group">
         {modeRadio('maximized', t('window.maximized'), t('window.maximizedHint'))}
         {modeRadio('custom', t('window.custom'), t('window.customDescription'))}
@@ -280,17 +296,62 @@ function DataCard() {
 }
 
 /* -- Aide : journal et signalement --------------------------------- */
-function HelpCard() {
+/** Raccourcis clavier de l'application, listés dans la carte Aide (touches, puis action). */
+const KEYBOARD_SHORTCUTS: [string[], string][] = [
+  [['F1'], t('help.keys.help')],
+  [['Ctrl', ','], t('help.keys.settings')],
+  [['Ctrl', 'W'], t('help.keys.close')],
+  [['Ctrl', 'S'], t('help.keys.save')],
+  [['Ctrl', 'Z'], t('help.keys.undo')],
+  [['Ctrl', 'Y'], t('help.keys.redo')],
+];
+
+const GUIDE_URL = {
+  en: 'https://github.com/WolfGang-PRoxa/cv-studio#readme',
+  fr: 'https://github.com/WolfGang-PRoxa/cv-studio/blob/main/README.fr.md',
+};
+
+function HelpCard({ focused }: { focused: boolean }) {
   const [logPath, setLogPath] = useState('');
+  const card = useRef<HTMLElement>(null);
   useEffect(() => {
     api
       .getLogPath()
       .then(setLogPath)
       .catch(() => {});
   }, []);
+  // Ouverte par F1 : la carte vient à l'écran et le signale d'un halo.
+  useEffect(() => {
+    if (!focused || !card.current) return;
+    card.current.scrollIntoView({ block: 'start' });
+    card.current.focus({ preventScroll: true });
+    card.current.classList.add('flash');
+  }, [focused]);
   return (
-    <section className="card">
+    <section ref={card} className="card" id="settings-help" tabIndex={-1}>
       <CardHead icon="help" title={t('help.title')} subtitle={logPath} />
+      <h3 className="card-subtitle">{t('help.keys.title')}</h3>
+      <dl className="key-list">
+        {KEYBOARD_SHORTCUTS.map(([keys, label]) => (
+          <div key={label} className="key-row">
+            <dt>
+              {keys.map((key, index) => (
+                <span key={key}>
+                  {index > 0 ? ' + ' : null}
+                  <kbd>{key}</kbd>
+                </span>
+              ))}
+            </dt>
+            <dd>{label}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="row row--wrap">
+        <Button icon="external" size="small" onClick={() => api.github.open(GUIDE_URL[getLanguage()])}>
+          {t('help.guide')}
+        </Button>
+      </div>
+      <h3 className="card-subtitle">{t('help.problems')}</h3>
       <p className="muted">{t('help.hint')}</p>
       <div className="row row--wrap">
         <Button icon="doc" size="small" onClick={() => api.openLog()}>
@@ -307,7 +368,7 @@ function HelpCard() {
   );
 }
 
-export function Settings() {
+export function Settings({ params }: ViewProps) {
   const settings = useAppState((s) => s.settings, ['settings']);
   return (
     <>
@@ -357,7 +418,7 @@ export function Settings() {
           </label>
         </section>
         <DataCard />
-        <HelpCard />
+        <HelpCard focused={params.section === 'help'} />
       </div>
     </>
   );

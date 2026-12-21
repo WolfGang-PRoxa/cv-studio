@@ -6,6 +6,7 @@
 
 import type { Language } from './i18n';
 import type { Cv, GeneratedCv } from './cv/types';
+import type { AppShortcut } from './keys';
 
 /* -- Application ----------------------------------------------------- */
 
@@ -66,7 +67,14 @@ export interface StoredSettings {
     salt?: string;
     key?: string;
   };
-  window: { mode: 'maximized' | 'custom' | string; bounds: Bounds };
+  window: {
+    mode: 'maximized' | 'custom' | string;
+    bounds: Bounds;
+    /** Fermer la fenêtre la cache dans la zone de notification au lieu de quitter (désactivé par défaut). */
+    closeToTray: boolean;
+    /** La bulle « CV Studio tourne encore » a déjà été montrée. */
+    trayNoticeShown: boolean;
+  };
 }
 
 /** Paramètres envoyés à la fenêtre : sans jeton ni clé. */
@@ -257,6 +265,8 @@ export interface IpcCommands {
   'settings:save': (partial: SettingsPatch) => Settings;
   'window:displays': () => DisplayInfo[];
   'window:bounds': () => Bounds | null;
+  /** Ferme la fenêtre (Ctrl + W) : elle se cache dans la zone de notification ou l'application quitte. */
+  'window:close': () => void;
 
   'github:status': () => GithubStatus;
   'github:save-token': (token: string) => GithubStatus;
@@ -298,6 +308,8 @@ export interface IpcEvents {
   'sync:data-changed': void;
   'github:progress': PublishProgress;
   'app:unexpected-error': UnexpectedError;
+  /** Raccourci de toute la fenêtre (F1, Ctrl + virgule, Ctrl + W), reconnu par le processus principal. */
+  'app:shortcut': AppShortcut;
 }
 
 type Invoke<K extends IpcChannel> = (...args: IpcArgs<K>) => Promise<IpcResult<K>>;
@@ -332,11 +344,13 @@ export interface StudioApi {
   copyText: Invoke<'clipboard:write'>;
   openReport: Invoke<'report:open'>;
   onUnexpectedError: Listen<UnexpectedError>;
+  onShortcut: Listen<AppShortcut>;
 
   getSettings: Invoke<'settings:get'>;
   saveSettings: Invoke<'settings:save'>;
   getDisplays: Invoke<'window:displays'>;
   getWindowBounds: Invoke<'window:bounds'>;
+  closeWindow: Invoke<'window:close'>;
 
   github: {
     status: Invoke<'github:status'>;

@@ -60,12 +60,28 @@ In long text fields:
 
   Shortcuts use the installer’s names, so uninstalling removes them too. Their state is read again each time you come back to the app (shortcut deleted from Explorer, for example).
 
-- **Window at launch**: large window (maximized, default) or custom size and position. The custom setting is made in a frame that shows the screens to scale: the window rectangle moves and resizes there with the mouse (or the keyboard: arrows, Shift for a bigger step, Alt to resize). Four fields (width, height, X, Y) allow precise values. If the saved position is no longer visible (screen unplugged), the window opens maximized.
+- **Window**: **Keep CV Studio in the notification area when the window is closed** (off by default). Off, closing the window quits the app. On, the window hides and CV Studio stays ready in the notification area, at the bottom right of the screen: a click on its icon reopens the window, its menu (right-click) has **Open CV Studio** and **Quit CV Studio**. The first time the window hides, a notification says that CV Studio is still running. The icon only exists while the option is on.
+
+  **At launch**: large window (maximized, default) or custom size and position. The custom setting is made in a frame that shows the screens to scale: the window rectangle moves and resizes there with the mouse (or the keyboard: arrows, Shift for a bigger step, Alt to resize). Four fields (width, height, X, Y) allow precise values. If the saved position is no longer visible (screen unplugged), the window opens maximized.
+
 - **Publish to GitHub**: target repository (the app’s own by default) and sign-in. The app uses the saved personal token (encrypted by Windows, never sent to the interface), otherwise GitHub CLI’s (`gh auth login`). A fine-grained token limited to the repository, with the “Contents” permission in read and write, is enough.
 - **Language**: English or French, switched at any time. A new install asks at the first launch, suggesting the system language; a computer that already used CV Studio before version 0.10.0 stays in French without being asked. Dates follow the British format in English (day/month), and the error log is written in the chosen language. The content of your CVs is never translated; the fixed texts of a CV (copy and download buttons, day/night mode, detail window) follow the CV's own “Document language”.
 - **Appearance**: app theme (follow Windows, light or dark).
 - **Data**: open the data folder, export and import the base as JSON, restore the original base.
-- **Help**: open the error log or its folder, and “Report a problem”, which opens a pre-filled issue on this repository (see “Error log” below).
+- **Help**: the keyboard shortcuts (below), the **User guide** (this page), open the error log or its folder, and “Report a problem”, which opens a pre-filled issue on this repository (see “Error log” below). `F1` opens the settings on this card.
+
+### Keyboard shortcuts
+
+| Key          | Action                                                                 |
+| ------------ | ---------------------------------------------------------------------- |
+| `F1`         | Show the help (**Settings → Help**); press again to go back            |
+| `Ctrl` + `,` | Open or close the settings (back to the previous view)                 |
+| `Ctrl` + `W` | Close the window (quits the app, or hides it in the notification area) |
+| `Ctrl` + `S` | Save the reference CV                                                  |
+| `Ctrl` + `Z` | Undo (reference CV)                                                    |
+| `Ctrl` + `Y` | Redo (reference CV)                                                    |
+
+`F1`, `Ctrl` + `,` and `Ctrl` + `W` work in every view, also with the focus in the CV preview, but not behind a dialog. Leaving the editor with unsaved changes asks first, as with the sidebar.
 
 ## Installation
 
@@ -185,6 +201,7 @@ src/
     sync.ts             Sync between computers (account or folder)
     sync-service.ts     Sync service client and browser sign-in (tested)
     window-bounds.ts    Window size and position at launch
+    tray.ts             Notification area icon (option “Keep CV Studio in the notification area”)
     shortcuts.ts        Desktop and Start menu shortcuts
     shortcut-rules.ts   Detection of an existing shortcut (checked by the tests)
   preload/index.ts      Secure bridge to the interface (window.studio, built as CommonJS)
@@ -197,6 +214,7 @@ src/
   locales/              en.json and fr.json, the interface texts (same keys, checked by tests)
   shared/api.ts         Contract between the interface and the main process (types)
   shared/i18n.ts        Interface language: t(), plurals, dates (tested)
+  shared/keys.ts        Keyboard shortcuts of the whole window: F1, Ctrl + comma, Ctrl + W (tested)
   shared/github-tags.ts Rules for CV release tags
   shared/report.ts      Pre-filled GitHub issue for “Report a problem” (tested)
   shared/sync-merge.ts  Three-way merge for sync (checked by the tests)

@@ -60,12 +60,28 @@ Dans les champs de texte long :
 
   Les raccourcis portent le nom de ceux de l'installeur : la désinstallation les retire aussi. L'état est relu à chaque retour dans l'application (raccourci supprimé depuis l'Explorateur, par exemple).
 
-- **Fenêtre au lancement** : grande fenêtre (agrandie, par défaut) ou taille et position personnalisées. Le réglage personnalisé se fait dans un cadre qui représente les écrans à l'échelle : le rectangle de la fenêtre s'y déplace et s'y redimensionne à la souris (ou au clavier : flèches, Maj pour un pas plus grand, Alt pour redimensionner). Quatre champs (largeur, hauteur, position X, position Y) permettent un réglage précis. Si l'emplacement enregistré n'est plus visible (écran débranché), la fenêtre s'ouvre agrandie.
+- **Fenêtre** : **Garder CV Studio dans la zone de notification quand la fenêtre est fermée** (désactivé par défaut). Désactivé, fermer la fenêtre quitte l'application. Activé, la fenêtre se cache et CV Studio reste prêt dans la zone de notification, en bas à droite de l'écran : un clic sur son icône rouvre la fenêtre, son menu (clic droit) propose **Ouvrir CV Studio** et **Quitter CV Studio**. La première fois que la fenêtre se cache, une notification signale que CV Studio tourne encore. L'icône n'existe que tant que l'option est activée.
+
+  **Au lancement** : grande fenêtre (agrandie, par défaut) ou taille et position personnalisées. Le réglage personnalisé se fait dans un cadre qui représente les écrans à l'échelle : le rectangle de la fenêtre s'y déplace et s'y redimensionne à la souris (ou au clavier : flèches, Maj pour un pas plus grand, Alt pour redimensionner). Quatre champs (largeur, hauteur, position X, position Y) permettent un réglage précis. Si l'emplacement enregistré n'est plus visible (écran débranché), la fenêtre s'ouvre agrandie.
+
 - **Publication sur GitHub** : dépôt cible (par défaut, celui de l'application) et connexion. L'application utilise le jeton personnel enregistré (chiffré par Windows, jamais transmis à l'interface), sinon celui de GitHub CLI (`gh auth login`). Un jeton à accès précis limité au dépôt, avec la permission « Contents » en lecture et écriture, suffit.
 - **Langue** : anglais ou français, modifiable à tout moment. Une nouvelle installation la demande au premier lancement, en suggérant celle du système ; un poste qui utilisait déjà CV Studio avant la version 0.10.0 reste en français sans rien demander. En anglais, les dates suivent le format britannique (jour/mois), et le journal des erreurs est écrit dans la langue choisie. Le contenu des CV n'est jamais traduit ; les textes fixes d'un CV (boutons de copie et de téléchargement, mode jour/nuit, fenêtre détaillée) suivent sa propre « Langue du document ».
 - **Apparence** : thème de l'application (selon Windows, clair ou sombre).
 - **Données** : ouverture du dossier de données, export et import de la base en JSON, restauration de la base d'origine.
-- **Aide** : ouverture du journal des erreurs ou de son dossier, et « Signaler un problème », qui ouvre une issue déjà remplie sur ce dépôt (voir « Journal des erreurs » ci-dessous).
+- **Aide** : les raccourcis clavier (ci-dessous), le **Guide d'utilisation** (cette page), ouverture du journal des erreurs ou de son dossier, et « Signaler un problème », qui ouvre une issue déjà remplie sur ce dépôt (voir « Journal des erreurs » ci-dessous). `F1` ouvre les paramètres sur cette carte.
+
+### Raccourcis clavier
+
+| Touche       | Action                                                                             |
+| ------------ | ---------------------------------------------------------------------------------- |
+| `F1`         | Afficher l'aide (**Paramètres → Aide**) ; un second appui revient en arrière       |
+| `Ctrl` + `,` | Ouvrir ou fermer les paramètres (retour à la vue d'avant)                          |
+| `Ctrl` + `W` | Fermer la fenêtre (quitte l'application, ou la cache dans la zone de notification) |
+| `Ctrl` + `S` | Enregistrer le CV de référence                                                     |
+| `Ctrl` + `Z` | Annuler (CV de référence)                                                          |
+| `Ctrl` + `Y` | Rétablir (CV de référence)                                                         |
+
+`F1`, `Ctrl` + `,` et `Ctrl` + `W` marchent dans toutes les vues, aussi quand le focus est dans l'aperçu du CV, mais pas derrière une fenêtre de dialogue. Quitter l'éditeur avec des modifications non enregistrées demande d'abord confirmation, comme avec la barre latérale.
 
 ## Installation
 
@@ -185,6 +201,7 @@ src/
     sync.ts             Synchronisation entre ordinateurs (compte ou dossier)
     sync-service.ts     Client du service de synchronisation et connexion par le navigateur (testé)
     window-bounds.ts    Taille et position de la fenêtre au lancement
+    tray.ts             Icône de la zone de notification (option « Garder CV Studio dans la zone de notification »)
     shortcuts.ts        Raccourcis du Bureau et du menu Démarrer
     shortcut-rules.ts   Détection d'un raccourci existant (vérifiée par les tests)
   preload/index.ts      Pont sécurisé vers l'interface (window.studio, construit en CommonJS)
@@ -197,6 +214,7 @@ src/
   locales/              en.json et fr.json, les textes de l'interface (mêmes clés, vérifiées par les tests)
   shared/api.ts         Contrat entre l'interface et le processus principal (types)
   shared/i18n.ts        Langue de l'interface : t(), pluriels, dates (testé)
+  shared/keys.ts        Raccourcis clavier de toute la fenêtre : F1, Ctrl + virgule, Ctrl + W (testé)
   shared/github-tags.ts Règles des tags des releases de CV
   shared/report.ts      Issue GitHub préremplie pour « Signaler un problème » (testé)
   shared/sync-merge.ts  Fusion à trois versions pour la synchronisation (vérifiée par les tests)

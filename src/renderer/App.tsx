@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 
 import { getLanguage, LANGUAGE_NAMES, LANGUAGES, t, type Language } from '../shared/i18n';
+import type { AppShortcut } from '../shared/keys';
 import iconUrl from './assets/icon.png';
 import { reportProblemDialog } from './components/ReportDialog';
 import { api, loadAll, on, setAppLanguage, setDirty, state, useAppState } from './lib/state';
@@ -135,6 +136,8 @@ export function App() {
   const [phase, setPhase] = useState<{ step: 'loading' | 'ready' | 'failed'; error?: unknown }>({ step: 'loading' });
   const [current, setCurrent] = useState<CurrentView | null>(null);
   const currentRef = useRef<CurrentView | null>(null);
+  /** Vue quittée pour une autre : Ctrl + virgule (ou F1) y revient depuis les paramètres. */
+  const previousRef = useRef<CurrentView | null>(null);
   const dirty = useAppState((s) => s.dirtyGuards, ['dirty']);
 
   const navigate = useCallback<Navigate>(async (name, params = {}) => {
@@ -150,9 +153,32 @@ export function App() {
       setDirty(from.name, false);
     }
     const next = { name, params, key: (from?.key ?? 0) + 1 };
+    if (from && from.name !== name) previousRef.current = from;
     currentRef.current = next;
     setCurrent(next);
   }, []);
+
+  /**
+   * Raccourcis de toute la fenêtre, reconnus par le processus principal. Rien derrière une fenêtre de
+   * dialogue, qui garde la main. Ctrl + virgule ouvre les paramètres ou revient à la vue d'avant ; F1 les
+   * ouvre sur la carte Aide, et revient de même s'ils ont été ouverts par F1.
+   */
+  const runShortcut = useCallback(
+    async (shortcut: AppShortcut) => {
+      if (document.querySelector('dialog[open]')) return;
+      if (shortcut === 'close') {
+        await api.closeWindow();
+        return;
+      }
+      const from = currentRef.current;
+      const back = from?.name === 'settings' && (shortcut === 'settings' || from.params.section === 'help');
+      if (back) {
+        const previous = previousRef.current;
+        await navigate(previous?.name ?? 'library', previous?.params);
+      } else await navigate('settings', shortcut === 'help' ? { section: 'help' } : {});
+    },
+    [navigate],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -175,6 +201,7 @@ export function App() {
           if (status.state === 'downloaded') toast(t('update.downloadedToast', { version: status.version }));
         }),
       );
+      offs.push(api.onShortcut((shortcut) => void runShortcut(shortcut)));
       setPhase({ step: 'ready' });
       const initial = new URLSearchParams(location.search).get('view');
       await navigate(isView(initial) ? initial : 'library');
@@ -190,7 +217,7 @@ export function App() {
       cancelled = true;
       offs.forEach((off) => off());
     };
-  }, [navigate]);
+  }, [navigate, runShortcut]);
 
   const activeNav = current ? VIEWS[current.name].parent || current.name : null;
   const view = current ? VIEWS[current.name] : null;

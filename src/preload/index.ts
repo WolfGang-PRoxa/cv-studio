@@ -44,11 +44,13 @@ const api: StudioApi = {
   copyText: (text) => invoke('clipboard:write', text),
   openReport: (report) => invoke('report:open', report),
   onUnexpectedError: (callback) => listen('app:unexpected-error', callback),
+  onShortcut: (callback) => listen('app:shortcut', callback),
 
   getSettings: () => invoke('settings:get'),
   saveSettings: (partial) => invoke('settings:save', partial),
   getDisplays: () => invoke('window:displays'),
   getWindowBounds: () => invoke('window:bounds'),
+  closeWindow: () => invoke('window:close'),
 
   github: {
     status: () => invoke('github:status'),

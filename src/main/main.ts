@@ -16,6 +16,8 @@ import { handle, send } from './ipc';
 import { issueUrl } from '../shared/report';
 import { describeDisplays, initialWindowState, MIN_HEIGHT, MIN_WIDTH } from './window-bounds';
 import { checkForUpdates, getUpdateStatus, initUpdater, installUpdateNow } from './updater';
+import { announceBackground, hasTray, hideTray, showTray } from './tray';
+import { appShortcutFor } from '../shared/keys';
 import { getLanguage, isLanguage, setLanguage, t } from '../shared/i18n';
 import type { Settings, SettingsPatch, StoredSettings } from '../shared/api';
 import windowIcon from '../renderer/assets/icon.png?asset';
@@ -87,19 +89,40 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   storage.initLanguage(systemLanguageTags());
   log.initLogger();
-  app.on('second-instance', () => {
-    if (!mainWindow) return;
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
-  });
+  app.on('second-instance', () => showWindow());
   app.whenReady().then(start);
 }
 
 app.on('window-all-closed', () => app.quit());
 
+/** Montre la fenêtre (cachée dans la zone de notification ou réduite) et lui donne le focus. */
+function showWindow(): void {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+/* -- Zone de notification ------------------------------------------- */
+// L'icône n'existe que si l'option « Garder CV Studio dans la zone de notification » est cochée :
+// fermer la fenêtre la cache alors, et l'application se quitte depuis le menu de l'icône.
+let quitting = false;
+let trayNoticeShown = false;
+
+function applyTraySetting(settings: StoredSettings): void {
+  trayNoticeShown = settings.window.trayNoticeShown;
+  if (settings.window.closeToTray) showTray({ open: showWindow, quit: () => app.quit() });
+  else {
+    hideTray();
+    // Fenêtre cachée sans icône pour la rouvrir : elle revient.
+    if (mainWindow && !mainWindow.isVisible()) showWindow();
+  }
+}
+
 // Modifications pas encore envoyées à la synchronisation : envoi avant de quitter.
 let flushedBeforeQuit = false;
 app.on('before-quit', (event) => {
+  quitting = true;
   if (flushedBeforeQuit) return;
   event.preventDefault();
   flushedBeforeQuit = true;
@@ -113,6 +136,7 @@ async function start() {
   const settings = await storage.readSettings();
   await sync.init(() => mainWindow);
   await createWindow(settings);
+  applyTraySetting(settings);
   sync.syncNow();
   if (settings.autoUpdate) checkForUpdates();
 }
@@ -156,9 +180,32 @@ async function createWindow(settings: StoredSettings): Promise<void> {
     }
   });
 
+  // Raccourcis de toute la fenêtre, même quand le focus est dans l'aperçu du CV (autre cadre) : la page
+  // décide quoi en faire (rien derrière une fenêtre de dialogue).
+  win.webContents.on('before-input-event', (event, input) => {
+    const shortcut = appShortcutFor(input);
+    if (!shortcut) return;
+    event.preventDefault();
+    send(win, 'app:shortcut', shortcut);
+  });
+
+  // Option « Garder CV Studio dans la zone de notification » : fermer la fenêtre la cache.
+  win.on('close', (event) => {
+    if (quitting || !hasTray()) return;
+    event.preventDefault();
+    win.hide();
+    if (trayNoticeShown) return;
+    trayNoticeShown = true;
+    announceBackground();
+    storage
+      .writeSettings({ window: { trayNoticeShown: true } })
+      .catch((error) => log.warn('tray', t('log.settingsNotSaved'), error));
+  });
+
   // Modifications non enregistrées : l'interface bloque la fermeture (beforeunload),
   // une confirmation est alors demandée.
   win.webContents.on('will-prevent-unload', (event) => {
+    if (!win.isVisible()) win.show();
     const choice = dialog.showMessageBoxSync(win, {
       type: 'warning',
       buttons: [t('app.leave.confirm'), t('common.cancel')],
@@ -169,6 +216,11 @@ async function createWindow(settings: StoredSettings): Promise<void> {
       detail: t('main.unsaved.detail'),
     });
     if (choice === 0) event.preventDefault();
+    else {
+      // Fermeture annulée : l'application continue (et enverra encore ses changements en quittant).
+      quitting = false;
+      flushedBeforeQuit = false;
+    }
   });
 
   win.on('focus', () => sync.notifyFocus());
@@ -299,12 +351,17 @@ function registerIpc(): void {
         setLanguage(safe.language);
       }
     }
-    const saved = publicSettings(await storage.writeSettings(safe));
+    const stored = await storage.writeSettings(safe);
+    applyTraySetting(stored);
+    const saved = publicSettings(stored);
     if (firstChoice && safe.language) await storage.matchSampleToLanguage(safe.language);
     return saved;
   });
   handle('window:displays', () => describeDisplays());
   handle('window:bounds', () => (mainWindow ? mainWindow.getNormalBounds() : null));
+  handle('window:close', () => {
+    mainWindow?.close();
+  });
 
   handle('github:status', () => github.status());
   handle('github:save-token', (token) => github.saveToken(token));

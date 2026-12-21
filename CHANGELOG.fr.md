@@ -8,6 +8,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Unreleased]
 
+### Ajouts
+
+- Des raccourcis clavier pour toute la fenêtre, comme dans les autres applications de bureau de WolfGang-PRoxa : `F1` affiche l'aide (la carte **Aide** des paramètres), `Ctrl` + `,` ouvre ou ferme les paramètres, `Ctrl` + `W` ferme la fenêtre. Ils marchent aussi quand le focus est dans l'aperçu du CV, et ne font rien derrière une fenêtre de dialogue.
+- **Paramètres → Aide** liste les raccourcis clavier et mène au guide d'utilisation (ce README, dans la langue de l'interface).
+- **Paramètres → Fenêtre → Garder CV Studio dans la zone de notification quand la fenêtre est fermée** (désactivé par défaut) : fermer la fenêtre la cache alors, et CV Studio reste prêt dans la zone de notification, en bas à droite de l'écran. Un clic sur son icône rouvre la fenêtre, son menu (clic droit) ouvre ou quitte l'application. Option désactivée, fermer la fenêtre quitte l'application, comme avant.
+
 ## [0.11.0] - 2026-12-13
 
 ### Modifications

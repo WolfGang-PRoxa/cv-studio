@@ -47,6 +47,10 @@ export const DEFAULT_SETTINGS: StoredSettings = {
   window: {
     mode: 'maximized',
     bounds: { x: 120, y: 80, width: 1400, height: 900 },
+    // Fermer la fenêtre quitte l'application, sauf si l'option est cochée : la fenêtre se cache alors dans
+    // la zone de notification (icône en bas à droite de la barre des tâches).
+    closeToTray: false,
+    trayNoticeShown: false,
   },
 };
 

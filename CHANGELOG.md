@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Keyboard shortcuts for the whole window, as in the other WolfGang-PRoxa desktop apps: `F1` shows the help (the **Help** card of the settings), `Ctrl` + `,` opens or closes the settings, `Ctrl` + `W` closes the window. They also work with the focus in the CV preview, and do nothing behind a dialog.
+- **Settings → Help** lists the keyboard shortcuts and links to the user guide (this README, in the interface language).
+- **Settings → Window → Keep CV Studio in the notification area when the window is closed** (off by default): closing the window then hides it, and CV Studio stays ready in the notification area, at the bottom right of the screen. A click on its icon reopens the window, its menu (right-click) opens or quits the app. With the option off, closing the window quits the app, as before.
+
 ## [0.11.0] - 2026-12-13
 
 ### Changed
