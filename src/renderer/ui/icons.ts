@@ -44,6 +44,8 @@ export const UI_ICONS = {
   shortcut:
     '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 15V12a3 3 0 0 1 3-3h4m-2.5-2.5L16 9l-2.5 2.5"/>',
   cloud: '<path d="M17.5 19H7a5 5 0 1 1 1.1-9.9A6.5 6.5 0 0 1 20.6 11 4 4 0 0 1 17.5 19Z"/>',
+  coffee:
+    '<path d="M4 9h13v7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5Z"/><path d="M17 10h1.5a3 3 0 0 1 0 6H17"/><path d="M7 2v3M10.5 2v3M14 2v3"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   menu: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
 } satisfies Record<string, string>;

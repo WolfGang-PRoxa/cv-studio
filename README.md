@@ -44,7 +44,14 @@ In long text fields:
 
 ### Settings
 
-- **Automatic updates** (on by default): at launch, the app checks GitHub releases, downloads the new version in the background and installs it on exit. A button also lets you restart right away to install it.
+- **Updates**, one option per step, all on by default:
+  - _Check for updates automatically_: at launch, then every hour (from every 30 minutes to every 24 hours) while the app is open, notification area included;
+  - _Download updates in the background_: off, a “Download” button appears when a version is found;
+  - _Install when the app closes_: off, the downloaded version is only installed with “Restart and install”;
+  - _Show what’s new after an update_: a window sums up the changes since the previous version, once.
+
+  “Check now” and “Restart and install” are always available. A computer where automatic updates were turned off before version 0.13.0 keeps everything off.
+
 - **Sync between computers**: the reference CV and generated CVs show up automatically on each of your computers. Three choices:
   - _Off_ (default): data stays on the computer;
   - _GitHub or Google account_: sign-in in the browser with a GitHub or Google account to the CV Studio sync service (`cv.romainpiau.dev`, a Cloudflare Worker: see [cloudflare/README.md](cloudflare/README.md)). The service only reads the account identity, then revokes the access it got at once; no access to repositories, emails or files is requested. A GitHub account and a Google account can lead to the same sync account (“Add a Google account”, or GitHub, in the same card). The computer gets its own key, kept encrypted by Windows. Upload three seconds after each save, download at launch, when returning to the window and every ten minutes. The service refuses an upload that would overwrite a version sent meanwhile by another computer: the app then merges again. Data is kept by the service without end-to-end encryption. A CV changed on two computers between two syncs is kept twice; for the reference CV, the app asks which version to keep and saves the other one in the app folder;
@@ -66,7 +73,7 @@ In long text fields:
 
 - **Publish to GitHub**: target repository (the app’s own by default) and sign-in. The app uses the saved personal token (encrypted by Windows, never sent to the interface), otherwise GitHub CLI’s (`gh auth login`). A fine-grained token limited to the repository, with the “Contents” permission in read and write, is enough.
 - **Language**: English or French, switched at any time. A new install asks at the first launch, suggesting the system language; a computer that already used CV Studio before version 0.10.0 stays in French without being asked. Dates follow the British format in English (day/month), and the error log is written in the chosen language. The content of your CVs is never translated; the fixed texts of a CV (copy and download buttons, day/night mode, detail window) follow the CV's own “Document language”.
-- **Appearance**: app theme (follow Windows, light or dark).
+- **Appearance**: app theme (follow Windows, light or dark) and interface size, from 80% to 200%. Exported CVs do not depend on either.
 - **Data**: open the data folder, export and import the base as JSON, restore the original base.
 - **Help**: the keyboard shortcuts (below), the **User guide** (this page), open the error log or its folder, and “Report a problem”, which opens a pre-filled issue on this repository (see “Error log” below). `F1` opens the settings on this card.
 
@@ -77,11 +84,18 @@ In long text fields:
 | `F1`         | Show the help (**Settings → Help**); press again to go back            |
 | `Ctrl` + `,` | Open or close the settings (back to the previous view)                 |
 | `Ctrl` + `W` | Close the window (quits the app, or hides it in the notification area) |
+| `Ctrl` + `=` | Make the interface larger (up to 200%)                                 |
+| `Ctrl` + `-` | Make the interface smaller (down to 80%)                               |
+| `Ctrl` + `0` | Interface at 100%                                                      |
 | `Ctrl` + `S` | Save the reference CV                                                  |
 | `Ctrl` + `Z` | Undo (reference CV)                                                    |
 | `Ctrl` + `Y` | Redo (reference CV)                                                    |
 
-`F1`, `Ctrl` + `,` and `Ctrl` + `W` work in every view, also with the focus in the CV preview, but not behind a dialog. Leaving the editor with unsaved changes asks first, as with the sidebar.
+`F1`, `Ctrl` + `,` and `Ctrl` + `W` work in every view, also with the focus in the CV preview, but not behind a dialog. Leaving the editor with unsaved changes asks first, as with the sidebar. The interface size shortcuts work everywhere, numeric keypad included; the size is remembered.
+
+### Support
+
+“Buy me a coffee”, at the bottom of the sidebar, opens the developer’s [Buy Me a Coffee](https://buymeacoffee.com/wolfgang_proxa) page in the browser.
 
 ## Installation
 
@@ -92,7 +106,7 @@ The app is installed for the current user, without administrator rights.
 
 ## Updating
 
-At launch, the app checks GitHub releases, downloads the new version in the background and installs it on exit (or right away with “Restart and install”). This can be turned off in the settings; you then just download and run the new installer from the [Releases](https://github.com/WolfGang-PRoxa/cv-studio/releases/latest) page. What changed in each version is described in the [CHANGELOG](CHANGELOG.md).
+At launch, then every hour, the app checks GitHub releases, downloads the new version in the background and installs it on exit (or right away with “Restart and install”), then shows what’s new. Each step can be turned off in the settings; you then just download and run the new installer from the [Releases](https://github.com/WolfGang-PRoxa/cv-studio/releases/latest) page. What changed in each version is described in the [CHANGELOG](CHANGELOG.md).
 
 ## Data
 
@@ -194,7 +208,9 @@ src/
     ipc.ts              Typed IPC handlers (contract in shared/api.ts)
     storage.ts          Reading and writing data
     exporter.ts         PDF, HTML, JSON exports
-    updater.ts          Automatic updates (electron-updater)
+    updater.ts          Automatic updates (electron-updater, tested)
+    whats-new.ts        What's new after an update, from the changelogs shipped with the app
+    support.ts          Buy Me a Coffee button, which only the owner of the apps can hide
     logger.ts           Error log (%APPDATA%\CV Studio\logs)
     log-core.ts         Log lines, rotation and masking of secrets (tested)
     github.ts           Publishing CVs as GitHub releases
@@ -214,7 +230,10 @@ src/
   locales/              en.json and fr.json, the interface texts (same keys, checked by tests)
   shared/api.ts         Contract between the interface and the main process (types)
   shared/i18n.ts        Interface language: t(), plurals, dates (tested)
-  shared/keys.ts        Keyboard shortcuts of the whole window: F1, Ctrl + comma, Ctrl + W (tested)
+  shared/keys.ts        Keyboard shortcuts of the whole window: F1, Ctrl + comma, Ctrl + W, zoom (tested)
+  shared/zoom.ts        Interface sizes (tested)
+  shared/updates.ts     Update settings and when to check again (tested)
+  shared/changelog.ts   Reading the changelogs (tested)
   shared/github-tags.ts Rules for CV release tags
   shared/report.ts      Pre-filled GitHub issue for “Report a problem” (tested)
   shared/sync-merge.ts  Three-way merge for sync (checked by the tests)

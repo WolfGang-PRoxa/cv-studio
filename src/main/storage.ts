@@ -10,6 +10,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { renamedAppRepo } from '../shared/github-tags';
+import { DEFAULT_UPDATES, readUpdateSettings } from '../shared/updates';
+import { DEFAULT_ZOOM, normalizeZoom } from '../shared/zoom';
 import type { Cv, GeneratedCv } from '../shared/cv/types';
 import type { CvTemplate, SettingsPatch, StoredSettings } from '../shared/api';
 import {
@@ -33,8 +35,9 @@ const BUNDLED_BASES = { en: sampleCvEn, fr: sampleCvFr } as unknown as Record<'e
 export const DEFAULT_SETTINGS: StoredSettings = {
   // Langue de l'interface ('en' ou 'fr') ; null tant qu'elle n'a pas été choisie (nouvelle installation).
   language: null,
-  autoUpdate: true,
+  updates: DEFAULT_UPDATES,
   appTheme: 'system',
+  zoom: DEFAULT_ZOOM,
   // Publication des CV en releases GitHub. `repo` vide : dépôt de l'application.
   // `token` : jeton chiffré (« enc:… »), jamais transmis à l'interface.
   github: { repo: '', token: '' },
@@ -211,10 +214,13 @@ export function initLanguage(systemTags: (string | undefined)[]): Language | nul
 }
 
 export async function readSettings(): Promise<StoredSettings> {
-  const stored = await readJson(paths.settings(), {});
+  // `autoUpdate` : unique interrupteur des mises à jour jusqu'à la 0.12.0, repris dans `updates`.
+  const { autoUpdate, ...stored } = await readJson(paths.settings(), {});
   return {
     ...DEFAULT_SETTINGS,
     ...stored,
+    updates: readUpdateSettings({ updates: stored.updates, autoUpdate }),
+    zoom: normalizeZoom(stored.zoom ?? DEFAULT_ZOOM),
     github: { ...DEFAULT_SETTINGS.github, ...(stored.github || {}), repo: renamedAppRepo(stored.github?.repo || '') },
     sync: { ...DEFAULT_SETTINGS.sync, ...(stored.sync || {}) },
     window: {
@@ -231,11 +237,21 @@ export type StoredSettingsPatch = Omit<SettingsPatch, 'github'> & {
   sync?: Partial<StoredSettings['sync']>;
 };
 
-export async function writeSettings(partial: StoredSettingsPatch): Promise<StoredSettings> {
+let lastSettingsWrite: Promise<unknown> = Promise.resolve();
+
+/** Écritures l'une après l'autre : chacune relit le fichier, puis le complète. */
+export function writeSettings(partial: StoredSettingsPatch): Promise<StoredSettings> {
+  const write = lastSettingsWrite.catch(() => {}).then(() => mergeSettings(partial));
+  lastSettingsWrite = write;
+  return write;
+}
+
+async function mergeSettings(partial: StoredSettingsPatch): Promise<StoredSettings> {
   const current = await readSettings();
   const next = {
     ...current,
     ...partial,
+    updates: { ...current.updates, ...(partial.updates || {}) },
     github: { ...current.github, ...(partial.github || {}) },
     sync: { ...current.sync, ...(partial.sync || {}) },
     window: {

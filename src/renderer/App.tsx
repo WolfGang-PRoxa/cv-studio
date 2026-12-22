@@ -6,6 +6,7 @@ import { getLanguage, LANGUAGE_NAMES, LANGUAGES, t, type Language } from '../sha
 import type { AppShortcut } from '../shared/keys';
 import iconUrl from './assets/icon.png';
 import { reportProblemDialog } from './components/ReportDialog';
+import { whatsNewDialog } from './components/WhatsNewDialog';
 import { api, loadAll, on, setAppLanguage, setDirty, state, useAppState } from './lib/state';
 import { describeUpdate } from './lib/update';
 import { Button } from './ui/Button';
@@ -96,13 +97,19 @@ function chooseLanguage(): Promise<Language | null> {
 
 function UpdateBanner() {
   const status = useAppState((s) => s.update, ['update']);
+  const settings = useAppState((s) => s.settings, ['settings']);
   const visible = ['available', 'downloading', 'downloaded'].includes(status?.state);
   return (
     <div id="update-banner" className="update-banner" role="status" hidden={!visible}>
       {visible ? (
         <>
           <Icon name="refresh" size={16} />
-          <span>{describeUpdate(status)}</span>
+          <span>{describeUpdate(status, settings.updates)}</span>
+          {status.state === 'available' && status.manual ? (
+            <button type="button" className="btn btn--primary btn--small" onClick={() => api.downloadUpdate()}>
+              {t('update.download')}
+            </button>
+          ) : null}
           {status.state === 'downloaded' ? (
             <button type="button" className="btn btn--primary btn--small" onClick={() => api.installUpdate()}>
               {t('update.restartAndInstall')}
@@ -111,6 +118,23 @@ function UpdateBanner() {
         </>
       ) : null}
     </div>
+  );
+}
+
+/** Soutenir le développeur : absent tant que son état n'est pas lu, ou si le propriétaire l'a masqué. */
+function SupportButton() {
+  const support = useAppState((s) => s.support, ['support']);
+  if (!support || support.hidden) return null;
+  return (
+    <button
+      type="button"
+      className="nav-item nav-item--support"
+      title={t('support.tooltip')}
+      onClick={() => api.support.open()}
+    >
+      <Icon name="coffee" size={18} />
+      <span>{t('support.button')}</span>
+    </button>
   );
 }
 
@@ -212,6 +236,11 @@ export function App() {
         await setAppLanguage(choice || getLanguage(), view && VIEWS[view].nav ? view : 'library');
       }
       window.cvStudio = { navigate: (view, params) => navigate(view as ViewName, params) };
+      const news = await api.getWhatsNew().catch(() => null);
+      if (news && !cancelled) {
+        await whatsNewDialog(news);
+        await api.whatsNewSeen();
+      }
     })();
     return () => {
       cancelled = true;
@@ -269,6 +298,7 @@ export function App() {
                 ))
             : null}
         </nav>
+        <SupportButton />
       </aside>
       <main className="main">
         <UpdateBanner />

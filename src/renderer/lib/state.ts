@@ -2,7 +2,15 @@
 
 import { useSyncExternalStore } from 'react';
 
-import type { AppInfo, CvTemplate, Settings, SettingsPatch, SyncStatus, UpdateStatus } from '../../shared/api';
+import type {
+  AppInfo,
+  CvTemplate,
+  Settings,
+  SettingsPatch,
+  SupportStatus,
+  SyncStatus,
+  UpdateStatus,
+} from '../../shared/api';
 import { renderCvHtml, type RenderOptions } from '../../shared/cv/render';
 import { normalizeCv } from '../../shared/cv/schema';
 import type { Cv, GeneratedCv } from '../../shared/cv/types';
@@ -20,6 +28,8 @@ export interface AppState {
   settings: Settings;
   update: UpdateStatus;
   sync: SyncStatus;
+  /** Bouton Buy Me a Coffee : null tant que son état n'est pas lu. */
+  support: SupportStatus | null;
   /** Vues contenant des modifications non enregistrées. */
   dirtyGuards: Set<string>;
 }
@@ -28,6 +38,7 @@ export interface AppState {
 export const state = {
   update: { state: 'idle' },
   sync: { mode: 'off', state: 'idle' },
+  support: null,
   dirtyGuards: new Set<string>(),
 } as AppState;
 
@@ -37,6 +48,7 @@ export interface StateEvents {
   settings: Settings;
   update: UpdateStatus;
   sync: SyncStatus;
+  support: SupportStatus | null;
   dirty: Set<string>;
 }
 export type StateEvent = keyof StateEvents;
@@ -88,6 +100,19 @@ export async function loadAll(): Promise<void> {
     state.sync = status;
     emit('sync', status);
   });
+  api.onZoom((zoom) => {
+    state.settings = { ...state.settings, zoom };
+    emit('settings', state.settings);
+  });
+  // Le propriétaire est reconnu par son compte : état relu quand le compte change ou que le service répond.
+  const accountKey = ({ mode, login, state: progress }: SyncStatus) => `${mode} ${login} ${progress === 'ok'}`;
+  let lastAccount = accountKey(sync);
+  on('sync', (status) => {
+    if (status.state === 'syncing' || accountKey(status) === lastAccount) return;
+    lastAccount = accountKey(status);
+    void refreshSupport();
+  });
+  void refreshSupport();
   api.sync.onDataChanged(() => reloadData());
 }
 
@@ -155,6 +180,28 @@ export async function saveSettings(partial: SettingsPatch): Promise<Settings> {
   state.settings = await api.saveSettings(partial);
   emit('settings', state.settings);
   return state.settings;
+}
+
+/* -- Bouton Buy Me a Coffee ------------------------------------------ */
+
+let supportRequest = 0;
+
+function setSupport(support: SupportStatus): void {
+  supportRequest += 1;
+  state.support = support;
+  emit('support', support);
+}
+
+/** Relit l'état du bouton (le service peut mettre un moment à répondre : seule la dernière demande compte). */
+export async function refreshSupport(): Promise<void> {
+  supportRequest += 1;
+  const request = supportRequest;
+  const support = await api.support.status().catch(() => ({ hidden: false, canHide: false }));
+  if (request === supportRequest) setSupport(support);
+}
+
+export async function setSupportHidden(hidden: boolean): Promise<void> {
+  setSupport(await api.support.setHidden(hidden));
 }
 
 /* -- Rendu ---------------------------------------------------------- */

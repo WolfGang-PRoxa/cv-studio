@@ -66,19 +66,40 @@ describe('settings view', { timeout: 120_000 }, () => {
     if (userData) fs.rmSync(userData, { recursive: true, force: true });
   });
 
-  test('turns automatic updates off and on, and saves the choice', async () => {
-    const toggle = win.getByLabel('Check for and install updates automatically at launch');
-    const initial = await toggle.isChecked();
-    await toggle.click();
-    await notice(initial ? 'Automatic updates turned off' : 'Automatic updates turned on').waitFor();
-    await settled((saved) => saved.autoUpdate === !initial);
-    await toggle.click();
-    await notice(initial ? 'Automatic updates turned on' : 'Automatic updates turned off').waitFor();
-    await settled((saved) => saved.autoUpdate === initial);
+  test('has one switch per update step, all on, and saves each choice', async () => {
+    const card = win.locator('#settings-updates');
+    const switches = {
+      autoCheck: 'Check for updates automatically',
+      autoDownload: 'Download updates in the background',
+      installOnQuit: 'Install when the app closes',
+      showNotes: 'Show what’s new after an update',
+    };
+    for (const [key, label] of Object.entries(switches)) {
+      const toggle = card.getByLabel(label);
+      assert.equal(await toggle.isChecked(), true, label);
+      await toggle.click();
+      await settled((saved) => saved.updates[key] === false);
+    }
+    const interval = card.getByLabel('How often to check');
+    assert.equal(await interval.inputValue(), '60');
+    assert.equal(await interval.isDisabled(), true);
+    await card.getByLabel(switches.autoCheck).click();
+    await settled((saved) => saved.updates.autoCheck === true && saved.updates.autoDownload === false);
+    await interval.selectOption({ label: 'Every 30 minutes' });
+    await settled((saved) => saved.updates.intervalMinutes === 30);
+  });
+
+  test('changes the interface size', async () => {
+    const width = await win.evaluate(() => window.innerWidth);
+    await win.getByLabel('Interface size').selectOption({ label: '125%' });
+    await win.waitForFunction((before) => window.innerWidth < before * 0.9, width);
+    await settled((saved) => saved.zoom === 1.25);
+    await win.getByLabel('Interface size').selectOption({ label: '100%' });
+    await win.waitForFunction((before) => window.innerWidth === before, width);
   });
 
   test('switches the appearance to dark', async () => {
-    await win.locator('select.input--setting').nth(1).selectOption('dark');
+    await win.getByLabel('Theme').selectOption('dark');
     await win.waitForFunction(() => document.documentElement.dataset.appTheme === 'dark');
     await settled((saved) => saved.appTheme === 'dark');
   });
@@ -126,7 +147,7 @@ describe('settings view', { timeout: 120_000 }, () => {
   });
 
   test('switches the interface to French', async () => {
-    await win.locator('select.input--setting').first().selectOption('fr');
+    await win.getByLabel('Language').selectOption('fr');
     await win.waitForSelector('.view--settings');
     await win.locator('.nav-item', { hasText: 'Paramètres' }).waitFor();
     await settled((saved) => saved.language === 'fr');

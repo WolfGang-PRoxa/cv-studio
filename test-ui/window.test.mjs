@@ -93,6 +93,9 @@ describe('keyboard shortcuts', { timeout: 120_000 }, () => {
       'F1',
       'Ctrl + ,',
       'Ctrl + W',
+      'Ctrl + =',
+      'Ctrl + -',
+      'Ctrl + 0',
       'Ctrl + S',
       'Ctrl + Z',
       'Ctrl + Y',
@@ -130,6 +133,56 @@ describe('keyboard shortcuts', { timeout: 120_000 }, () => {
     await dialog.waitFor({ state: 'detached' });
   });
 
+  test('Ctrl + =, Ctrl + - and Ctrl + 0 change the interface size, saved for the next launch', async () => {
+    const width = () => win.evaluate(() => window.innerWidth);
+    const initial = await width();
+    const reaches = (factor) => waitUntil(async () => Math.abs((await width()) - initial / factor) <= 2);
+    await press(app, '=', ['control']);
+    await reaches(1.1);
+    await press(app, '=', ['control']);
+    await reaches(1.25);
+    await waitUntil(() => readSettings(userData).zoom === 1.25);
+    // The choice survives another saved setting, and a reload of the page.
+    await win.evaluate(() => window.studio.saveSettings({ appTheme: 'dark' }));
+    assert.equal(readSettings(userData).zoom, 1.25);
+    await win.reload();
+    await win.waitForSelector('.view--library');
+    await reaches(1.25);
+    await press(app, '-', ['control']);
+    await reaches(1.1);
+    await press(app, '0', ['control']);
+    await reaches(1);
+    await waitUntil(() => readSettings(userData).zoom === 1);
+  });
+
+  test('at 200% in a small window, everything stays within reach by scrolling', async () => {
+    await app.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      window.unmaximize();
+      window.setContentSize(1200, 800);
+    });
+    await win.evaluate(() => window.studio.saveSettings({ zoom: 2 }));
+    await win.evaluate(() => window.cvStudio.navigate('editor'));
+    await win.waitForSelector('.view--editor');
+    await win.waitForFunction(() => window.innerWidth < 700);
+    const { right, seen, bottom, height } = await win.evaluate(() => {
+      document.scrollingElement.scrollLeft = 10_000;
+      const box = document.querySelector('.app').getBoundingClientRect();
+      const view = document.querySelector('.view').getBoundingClientRect();
+      const page = document.documentElement;
+      return {
+        right: Math.max(box.right, view.right),
+        seen: page.clientWidth,
+        bottom: box.bottom,
+        height: page.clientHeight,
+      };
+    });
+    assert.ok(right <= seen + 1, `${right} px for ${seen} px`);
+    assert.ok(bottom <= height + 1, `${bottom} px for ${height} px`);
+    await win.evaluate(() => window.studio.saveSettings({ zoom: 1 }));
+    await win.evaluate(() => window.cvStudio.navigate('library'));
+  });
+
   test('keeps the console free of errors', () => {
     assert.deepEqual(consoleErrors, []);
   });
@@ -163,7 +216,7 @@ describe('closing the window', { timeout: 120_000 }, () => {
     const option = win
       .locator('.view--settings label.field--inline', { hasText: 'notification area' })
       .locator('input');
-    await option.check();
+    await option.click();
     await win.waitForFunction(() => window.studio.getSettings().then((s) => s.window.closeToTray));
     assert.equal(readSettings(userData).window.closeToTray, true);
 

@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Settings → Updates** has one option per step, all on by default: check automatically, download in the background, install when the app closes, show what’s new. The app now checks at launch, then every hour (from every 30 minutes to every 24 hours), instead of at launch only. With the automatic download off, a “Download” button appears when a version is found.
+- After an update, a window shows what changed since the previous version, once, in the interface language.
+- Interface size, from 80% to 200%: `Ctrl` + `=`, `Ctrl` + `-` and `Ctrl` + `0`, or **Settings → Appearance**. It is remembered, and does not change exported CVs.
+- “Buy me a coffee” button at the bottom of the sidebar, to support the developer.
+
+### Changed
+
+- The single automatic updates switch is replaced by these options. Where it was off, they all start off.
+
 ## [0.12.0] - 2026-12-21
 
 ### Added

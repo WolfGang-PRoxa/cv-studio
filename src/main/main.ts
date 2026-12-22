@@ -1,6 +1,6 @@
 // Processus principal de CV Studio.
 
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, screen, shell } from 'electron';
 import os from 'node:os';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -10,15 +10,25 @@ import * as storage from './storage';
 import * as exporter from './exporter';
 import * as github from './github';
 import * as shortcuts from './shortcuts';
+import * as support from './support';
 import * as sync from './sync';
+import * as whatsNew from './whats-new';
 import * as log from './logger';
 import { handle, send } from './ipc';
 import { issueUrl } from '../shared/report';
-import { describeDisplays, initialWindowState, MIN_HEIGHT, MIN_WIDTH } from './window-bounds';
-import { checkForUpdates, getUpdateStatus, initUpdater, installUpdateNow } from './updater';
+import { describeDisplays, initialWindowState, MIN_HEIGHT, minimumSize, MIN_WIDTH } from './window-bounds';
+import {
+  checkForUpdates,
+  downloadUpdate,
+  getUpdateStatus,
+  initUpdater,
+  installUpdateNow,
+  setUpdateOptions,
+} from './updater';
 import { announceBackground, hasTray, hideTray, showTray } from './tray';
 import { appShortcutFor } from '../shared/keys';
 import { getLanguage, isLanguage, setLanguage, t } from '../shared/i18n';
+import { DEFAULT_ZOOM, normalizeZoom, zoomAfter, type ZoomAction } from '../shared/zoom';
 import type { Settings, SettingsPatch, StoredSettings } from '../shared/api';
 import windowIcon from '../renderer/assets/icon.png?asset';
 
@@ -119,6 +129,34 @@ function applyTraySetting(settings: StoredSettings): void {
   }
 }
 
+/* -- Taille de l'interface --------------------------------------------- */
+let zoom = DEFAULT_ZOOM;
+let zoomSaveTimer: NodeJS.Timeout | null = null;
+
+function applyZoom(win: BrowserWindow): void {
+  win.webContents.setZoomFactor(zoom);
+  win.setMinimumSize(...minimumSize(zoom, screen.getDisplayMatching(win.getBounds()).workAreaSize));
+}
+
+/** Enregistre la taille choisie au clavier, si ce n'est pas déjà fait. */
+async function saveZoom(): Promise<void> {
+  if (!zoomSaveTimer) return;
+  clearTimeout(zoomSaveTimer);
+  zoomSaveTimer = null;
+  await storage.writeSettings({ zoom }).catch((error) => log.warn('zoom', t('log.settingsNotSaved'), error));
+}
+
+/** Ctrl + =, Ctrl + -, Ctrl + 0 : appliqué aussitôt, enregistré une fois les touches relâchées. */
+function changeZoom(win: BrowserWindow, action: ZoomAction): void {
+  const next = zoomAfter(zoom, action);
+  if (next === zoom) return;
+  zoom = next;
+  applyZoom(win);
+  send(win, 'app:zoom', zoom);
+  if (zoomSaveTimer) clearTimeout(zoomSaveTimer);
+  zoomSaveTimer = setTimeout(saveZoom, 400);
+}
+
 // Modifications pas encore envoyées à la synchronisation : envoi avant de quitter.
 let flushedBeforeQuit = false;
 app.on('before-quit', (event) => {
@@ -126,7 +164,9 @@ app.on('before-quit', (event) => {
   if (flushedBeforeQuit) return;
   event.preventDefault();
   flushedBeforeQuit = true;
-  Promise.race([sync.flush(), new Promise((resolve) => setTimeout(resolve, 8000))]).finally(() => app.quit());
+  Promise.race([Promise.all([saveZoom(), sync.flush()]), new Promise((resolve) => setTimeout(resolve, 8000))]).finally(
+    () => app.quit(),
+  );
 });
 
 async function start() {
@@ -138,11 +178,12 @@ async function start() {
   await createWindow(settings);
   applyTraySetting(settings);
   sync.syncNow();
-  if (settings.autoUpdate) checkForUpdates();
+  setUpdateOptions(settings.updates);
 }
 
 async function createWindow(settings: StoredSettings): Promise<void> {
   const state = initialWindowState(settings.window);
+  zoom = settings.zoom;
   const win = new BrowserWindow({
     ...state.bounds,
     minWidth: MIN_WIDTH,
@@ -156,10 +197,14 @@ async function createWindow(settings: StoredSettings): Promise<void> {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      zoomFactor: zoom,
     },
   });
 
   mainWindow = win;
+  // Zoom remis à chaque chargement de la page (Chromium le retient par adresse).
+  applyZoom(win);
+  win.webContents.on('did-navigate', () => applyZoom(win));
 
   win.once('ready-to-show', () => {
     if (state.maximize) win.maximize();
@@ -181,12 +226,13 @@ async function createWindow(settings: StoredSettings): Promise<void> {
   });
 
   // Raccourcis de toute la fenêtre, même quand le focus est dans l'aperçu du CV (autre cadre) : la page
-  // décide quoi en faire (rien derrière une fenêtre de dialogue).
+  // décide quoi en faire (rien derrière une fenêtre de dialogue), sauf le zoom, appliqué ici.
   win.webContents.on('before-input-event', (event, input) => {
     const shortcut = appShortcutFor(input);
     if (!shortcut) return;
     event.preventDefault();
-    send(win, 'app:shortcut', shortcut);
+    if (shortcut === 'zoom-in' || shortcut === 'zoom-out' || shortcut === 'zoom-reset') changeZoom(win, shortcut);
+    else send(win, 'app:shortcut', shortcut);
   });
 
   // Option « Garder CV Studio dans la zone de notification » : fermer la fenêtre la cache.
@@ -351,8 +397,14 @@ function registerIpc(): void {
         setLanguage(safe.language);
       }
     }
-    const stored = await storage.writeSettings(safe);
+    // Taille choisie au clavier et pas encore enregistrée : elle part avec cette écriture.
+    if ('zoom' in safe) zoom = normalizeZoom(safe.zoom);
+    if (zoomSaveTimer) clearTimeout(zoomSaveTimer);
+    zoomSaveTimer = null;
+    const stored = await storage.writeSettings({ ...safe, zoom });
+    if (mainWindow && 'zoom' in safe) applyZoom(mainWindow);
     applyTraySetting(stored);
+    setUpdateOptions(stored.updates);
     const saved = publicSettings(stored);
     if (firstChoice && safe.language) await storage.matchSampleToLanguage(safe.language);
     return saved;
@@ -387,8 +439,16 @@ function registerIpc(): void {
   );
   handle('sync:cancel-sign-in', () => sync.cancelSignIn());
   handle('sync:account', () => sync.cloudAccount());
-  handle('sync:link', (provider) => sync.linkProvider(String(provider || '')));
-  handle('sync:unlink', (id) => sync.unlinkIdentity(id));
+  handle('sync:link', async (provider) => {
+    const account = await sync.linkProvider(String(provider || ''));
+    support.forgetOwner();
+    return account;
+  });
+  handle('sync:unlink', async (id) => {
+    const account = await sync.unlinkIdentity(id);
+    support.forgetOwner();
+    return account;
+  });
   handle('sync:disable', () => sync.disable());
   handle('sync:now', () => sync.syncNow());
 
@@ -401,5 +461,12 @@ function registerIpc(): void {
 
   handle('update:check', () => checkForUpdates());
   handle('update:status', () => getUpdateStatus());
+  handle('update:download', () => downloadUpdate());
   handle('update:install', () => installUpdateNow());
+  handle('update:whats-new', () => whatsNew.pendingNotes());
+  handle('update:whats-new-seen', () => whatsNew.markSeen());
+
+  handle('support:status', () => support.supportStatus());
+  handle('support:set-hidden', (hidden) => support.setSupportHidden(hidden === true));
+  handle('support:open', () => shell.openExternal(support.SUPPORT_URL));
 }

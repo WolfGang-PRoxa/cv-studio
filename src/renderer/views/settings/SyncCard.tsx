@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { CloudAccount, CloudIdentity, SyncProvider, SyncStatus } from '../../../shared/api';
 import { formatDate, t } from '../../../shared/i18n';
-import { api, emit, state, useAppState } from '../../lib/state';
+import { api, emit, refreshSupport, state, useAppState } from '../../lib/state';
 import { Button } from '../../ui/Button';
 import { confirmDialog } from '../../ui/dialog';
 import { errorMessage } from '../../ui/errors';
@@ -142,6 +142,7 @@ export function SyncCard() {
       setLinking(provider);
       try {
         setAccount(await api.sync.link(provider));
+        void refreshSupport();
       } catch (error) {
         if (cancelled(error)) return;
         throw error;
@@ -165,6 +166,7 @@ export function SyncCard() {
     if (!ok) return;
     await guarded(async () => {
       setAccount(await api.sync.unlink(identity.id));
+      void refreshSupport();
       toast(t('sync.unlinked', { provider: PROVIDER_NAMES[identity.provider] || '' }).replace(/\s+/g, ' '));
     });
   }

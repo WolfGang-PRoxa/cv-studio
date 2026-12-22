@@ -58,7 +58,9 @@ export async function renderPdfBuffer(html: string): Promise<Buffer> {
     show: false,
     width: 1240,
     height: 1754,
-    webPreferences: { sandbox: true, contextIsolation: true, javascript: true },
+    // Session à part : Chromium partage le zoom entre les pages locales d'une même session, et le PDF ne doit
+    // pas suivre la taille de l'interface.
+    webPreferences: { sandbox: true, contextIsolation: true, javascript: true, partition: 'cv-export' },
   });
   try {
     await printer.loadFile(source);

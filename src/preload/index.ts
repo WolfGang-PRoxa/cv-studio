@@ -45,6 +45,7 @@ const api: StudioApi = {
   openReport: (report) => invoke('report:open', report),
   onUnexpectedError: (callback) => listen('app:unexpected-error', callback),
   onShortcut: (callback) => listen('app:shortcut', callback),
+  onZoom: (callback) => listen('app:zoom', callback),
 
   getSettings: () => invoke('settings:get'),
   saveSettings: (partial) => invoke('settings:save', partial),
@@ -87,8 +88,17 @@ const api: StudioApi = {
 
   checkForUpdates: () => invoke('update:check'),
   getUpdateStatus: () => invoke('update:status'),
+  downloadUpdate: () => invoke('update:download'),
   installUpdate: () => invoke('update:install'),
   onUpdateStatus: (callback) => listen('update:status', callback),
+  getWhatsNew: () => invoke('update:whats-new'),
+  whatsNewSeen: () => invoke('update:whats-new-seen'),
+
+  support: {
+    status: () => invoke('support:status'),
+    setHidden: (hidden) => invoke('support:set-hidden', hidden),
+    open: () => invoke('support:open'),
+  },
 };
 
 contextBridge.exposeInMainWorld('studio', api);

@@ -47,8 +47,10 @@ export type SyncProvider = 'github' | 'google';
 export interface StoredSettings {
   /** null tant qu'elle n'a pas été choisie (nouvelle installation). */
   language: Language | null;
-  autoUpdate: boolean;
+  updates: UpdateSettings;
   appTheme: AppTheme;
+  /** Taille de l'interface (1 : 100 %), l'une des valeurs de ZOOM_STEPS. */
+  zoom: number;
   /** `repo` vide : dépôt de l'application. `token` : jeton chiffré (« enc:… »). */
   github: { repo: string; token: string };
   sync: {
@@ -84,19 +86,57 @@ export interface Settings extends Omit<StoredSettings, 'github' | 'sync'> {
 }
 
 /** Modification des paramètres demandée par la fenêtre (la synchronisation a ses propres commandes). */
-export type SettingsPatch = Partial<Omit<Settings, 'github' | 'sync' | 'window'>> & {
+export type SettingsPatch = Partial<Omit<Settings, 'github' | 'sync' | 'window' | 'updates'>> & {
+  updates?: Partial<UpdateSettings>;
   github?: Partial<Settings['github']>;
   window?: Partial<Omit<Settings['window'], 'bounds'>> & { bounds?: Partial<Bounds> };
 };
 
 /* -- Mises à jour ---------------------------------------------------- */
 
+export interface UpdateSettings {
+  /** Rechercher au lancement, puis toutes les `intervalMinutes`. */
+  autoCheck: boolean;
+  /** L'une des valeurs de UPDATE_INTERVALS. */
+  intervalMinutes: number;
+  autoDownload: boolean;
+  installOnQuit: boolean;
+  /** Afficher les nouveautés après une mise à jour. */
+  showNotes: boolean;
+  /** Dernière version dont les nouveautés ont été vues (vide : première installation). */
+  lastVersion: string;
+}
+
 export interface UpdateStatus {
   state: 'idle' | 'checking' | 'available' | 'up-to-date' | 'downloading' | 'downloaded' | 'error' | 'unavailable';
   version?: string;
+  /** Version disponible mais pas téléchargée : à demander (téléchargement automatique désactivé). */
+  manual?: boolean;
   percent?: number;
   message?: string;
   at?: string;
+}
+
+export interface ReleaseNotes {
+  version: string;
+  /** AAAA-MM-JJ, vide si le journal ne la donne pas. */
+  date: string;
+  /** Texte Markdown du journal des modifications. */
+  body: string;
+}
+
+/** Nouveautés à montrer après une mise à jour : la version actuelle et celles sautées depuis la précédente. */
+export interface WhatsNew {
+  version: string;
+  releases: ReleaseNotes[];
+}
+
+/* -- Bouton Buy Me a Coffee ------------------------------------------ */
+
+export interface SupportStatus {
+  hidden: boolean;
+  /** Le propriétaire des applications est reconnu : lui seul peut masquer le bouton. */
+  canHide: boolean;
 }
 
 /* -- Synchronisation ------------------------------------------------- */
@@ -294,7 +334,15 @@ export interface IpcCommands {
 
   'update:check': () => UpdateStatus;
   'update:status': () => UpdateStatus;
+  'update:download': () => boolean;
   'update:install': () => boolean;
+  'update:whats-new': () => WhatsNew | null;
+  'update:whats-new-seen': () => void;
+
+  'support:status': () => SupportStatus;
+  'support:set-hidden': (hidden: boolean) => SupportStatus;
+  /** Ouvre la page Buy Me a Coffee dans le navigateur. */
+  'support:open': () => void;
 }
 
 export type IpcChannel = keyof IpcCommands;
@@ -310,6 +358,8 @@ export interface IpcEvents {
   'app:unexpected-error': UnexpectedError;
   /** Raccourci de toute la fenêtre (F1, Ctrl + virgule, Ctrl + W), reconnu par le processus principal. */
   'app:shortcut': AppShortcut;
+  /** Taille de l'interface changée au clavier. */
+  'app:zoom': number;
 }
 
 type Invoke<K extends IpcChannel> = (...args: IpcArgs<K>) => Promise<IpcResult<K>>;
@@ -345,6 +395,7 @@ export interface StudioApi {
   openReport: Invoke<'report:open'>;
   onUnexpectedError: Listen<UnexpectedError>;
   onShortcut: Listen<AppShortcut>;
+  onZoom: Listen<number>;
 
   getSettings: Invoke<'settings:get'>;
   saveSettings: Invoke<'settings:save'>;
@@ -387,6 +438,15 @@ export interface StudioApi {
 
   checkForUpdates: Invoke<'update:check'>;
   getUpdateStatus: Invoke<'update:status'>;
+  downloadUpdate: Invoke<'update:download'>;
   installUpdate: Invoke<'update:install'>;
   onUpdateStatus: Listen<UpdateStatus>;
+  getWhatsNew: Invoke<'update:whats-new'>;
+  whatsNewSeen: Invoke<'update:whats-new-seen'>;
+
+  support: {
+    status: Invoke<'support:status'>;
+    setHidden: Invoke<'support:set-hidden'>;
+    open: Invoke<'support:open'>;
+  };
 }

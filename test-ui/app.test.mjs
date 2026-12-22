@@ -47,7 +47,7 @@ describe('app shell', { timeout: 120_000 }, () => {
 
   test('shows the version and the navigation', async () => {
     assert.match(await win.locator('#app-version').textContent(), /^v\d+\.\d+\.\d+/);
-    assert.deepEqual(await win.locator('.nav-item').allTextContents(), ['My CVs', 'Reference CV', 'Settings']);
+    assert.deepEqual(await win.locator('#nav .nav-item').allTextContents(), ['My CVs', 'Reference CV', 'Settings']);
     assert.ok(await nav('My CVs').evaluate((el) => el.classList.contains('is-active')));
   });
 

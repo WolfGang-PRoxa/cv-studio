@@ -20,6 +20,17 @@ export function describeDisplays(): DisplayInfo[] {
   }));
 }
 
+/**
+ * Taille minimale de la fenêtre selon le zoom de l'interface : la mise en page garde au moins 960 × 640, sans que
+ * le minimum dépasse l'écran.
+ */
+export function minimumSize(zoom: number, workArea: { width: number; height: number }): [number, number] {
+  return [
+    Math.min(Math.round(MIN_WIDTH * zoom), workArea.width),
+    Math.min(Math.round(MIN_HEIGHT * zoom), workArea.height),
+  ];
+}
+
 function intersectionArea(a: Rectangle, b: Rectangle): number {
   const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
   const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);

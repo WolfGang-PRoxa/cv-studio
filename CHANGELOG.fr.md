@@ -8,6 +8,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Unreleased]
 
+### Ajouts
+
+- **Paramètres → Mises à jour** a une option par étape, toutes activées par défaut : rechercher automatiquement, télécharger en arrière-plan, installer à la fermeture, afficher les nouveautés. L'application cherche maintenant au lancement, puis toutes les heures (de 30 minutes à 24 heures), et plus seulement au lancement. Si le téléchargement automatique est désactivé, un bouton « Télécharger » apparaît quand une version est trouvée.
+- Après une mise à jour, une fenêtre montre une seule fois ce qui a changé depuis la version précédente, dans la langue de l'interface.
+- Taille de l'interface, de 80 à 200 % : `Ctrl` + `=`, `Ctrl` + `-` et `Ctrl` + `0`, ou **Paramètres → Apparence**. Elle est mémorisée et ne change pas les CV exportés.
+- Bouton « Offrir un café » en bas de la barre latérale, pour soutenir le développeur.
+
+### Modifications
+
+- L'interrupteur unique des mises à jour automatiques est remplacé par ces options. Là où il était désactivé, elles le sont toutes au départ.
+
 ## [0.12.0] - 2026-12-21
 
 ### Ajouts

@@ -1,4 +1,5 @@
-// Vue « Paramètres » : mises à jour, publication, synchronisation, raccourcis, fenêtre au lancement, apparence, données, aide.
+// Vue « Paramètres » : mises à jour, publication, synchronisation, raccourcis, fenêtre au lancement, apparence, soutien,
+// données, aide.
 
 import { useEffect, useRef, useState } from 'react';
 
@@ -6,78 +7,23 @@ import type { AppTheme, Bounds, DisplayInfo } from '../../shared/api';
 import { normalizeCv } from '../../shared/cv/schema';
 import type { Cv } from '../../shared/cv/types';
 import { getLanguage, LANGUAGE_NAMES, LANGUAGES, t, type Language } from '../../shared/i18n';
+import { ZOOM_STEPS } from '../../shared/zoom';
 import { reportProblemDialog } from '../components/ReportDialog';
 import { WindowFrame, type WindowFrameHandle } from '../components/WindowFrame';
-import { api, saveBase, saveSettings, setAppLanguage, state, useAppState } from '../lib/state';
-import { describeUpdate } from '../lib/update';
+import { api, saveBase, saveSettings, setAppLanguage, setSupportHidden, state, useAppState } from '../lib/state';
 import { Button } from '../ui/Button';
 import { debounce } from '../ui/debounce';
 import { confirmDialog } from '../ui/dialog';
-import { Icon } from '../ui/Icon';
-import type { UiIconName } from '../ui/icons';
+import { errorMessage } from '../ui/errors';
 import { toast } from '../ui/toast';
 import type { ViewProps } from '../App';
+import { CardHead } from './settings/CardHead';
 import { GithubCard } from './settings/GithubCard';
 import { ShortcutsCard } from './settings/ShortcutsCard';
 import { SyncCard } from './settings/SyncCard';
+import { UpdatesCard } from './settings/UpdatesCard';
 
 const MIN = { width: 960, height: 640 };
-
-function CardHead({ icon, title, subtitle }: { icon: UiIconName; title: string; subtitle?: string }) {
-  return (
-    <div className="card-head">
-      <Icon name={icon} size={20} />
-      <div>
-        <h2>{title}</h2>
-        {subtitle !== undefined ? <p className="muted">{subtitle}</p> : null}
-      </div>
-    </div>
-  );
-}
-
-/* -- Mises à jour --------------------------------------------------- */
-function UpdatesCard() {
-  const update = useAppState((s) => s.update, ['update']);
-  const settings = useAppState((s) => s.settings, ['settings']);
-  return (
-    <section className="card">
-      <CardHead
-        icon="refresh"
-        title={t('update.title')}
-        subtitle={t('update.installed', { version: state.info.version })}
-      />
-      <label className="field field--inline">
-        <input
-          type="checkbox"
-          className="switch"
-          checked={settings.autoUpdate}
-          onChange={async (event) => {
-            const on = event.target.checked;
-            await saveSettings({ autoUpdate: on });
-            toast(on ? t('update.autoOn') : t('update.autoOff'));
-          }}
-        />
-        <span className="field-label">{t('update.auto')}</span>
-      </label>
-      <p className="field-hint">{t('update.autoHint')}</p>
-      <div className="row">
-        <Button icon="search" size="small" onClick={() => api.checkForUpdates()}>
-          {t('update.checkNow')}
-        </Button>
-        <Button
-          icon="refresh"
-          variant="primary"
-          size="small"
-          hidden={update.state !== 'downloaded'}
-          onClick={() => api.installUpdate()}
-        >
-          {t('update.restartAndInstall')}
-        </Button>
-      </div>
-      <p className="muted">{describeUpdate(update)}</p>
-    </section>
-  );
-}
 
 /* -- Fenêtre au lancement ------------------------------------------ */
 const BOUND_KEYS = ['width', 'height', 'x', 'y'] as const;
@@ -223,6 +169,34 @@ function WindowCard() {
   );
 }
 
+/* -- Soutien -------------------------------------------------------- */
+/** Masquer le bouton Buy Me a Coffee : carte réservée au propriétaire des applications, reconnu par son compte. */
+function SupportCard() {
+  const support = useAppState((s) => s.support, ['support']);
+  if (!support?.canHide) return null;
+  return (
+    <section className="card" id="settings-support">
+      <CardHead icon="coffee" title={t('support.title')} />
+      <label className="field field--inline">
+        <input
+          type="checkbox"
+          className="switch"
+          checked={support.hidden}
+          onChange={async (event) => {
+            try {
+              await setSupportHidden(event.target.checked);
+            } catch (error) {
+              toast(errorMessage(error), { type: 'error', error });
+            }
+          }}
+        />
+        <span className="field-label">{t('support.hide')}</span>
+      </label>
+      <p className="field-hint">{t('support.hideHint')}</p>
+    </section>
+  );
+}
+
 /* -- Données -------------------------------------------------------- */
 async function importBase() {
   if (state.dirtyGuards.size) {
@@ -301,6 +275,9 @@ const KEYBOARD_SHORTCUTS: [string[], string][] = [
   [['F1'], t('help.keys.help')],
   [['Ctrl', ','], t('help.keys.settings')],
   [['Ctrl', 'W'], t('help.keys.close')],
+  [['Ctrl', '='], t('help.keys.zoomIn')],
+  [['Ctrl', '-'], t('help.keys.zoomOut')],
+  [['Ctrl', '0'], t('help.keys.zoomReset')],
   [['Ctrl', 'S'], t('help.keys.save')],
   [['Ctrl', 'Z'], t('help.keys.undo')],
   [['Ctrl', 'Y'], t('help.keys.redo')],
@@ -416,7 +393,23 @@ export function Settings({ params }: ViewProps) {
               <option value="dark">{t('appearance.dark')}</option>
             </select>
           </label>
+          <label className="field">
+            <span className="field-label">{t('appearance.zoom')}</span>
+            <select
+              className="input input--setting"
+              value={settings.zoom}
+              onChange={(event) => saveSettings({ zoom: Number(event.target.value) })}
+            >
+              {ZOOM_STEPS.map((zoom) => (
+                <option key={zoom} value={zoom}>
+                  {t('appearance.zoomValue', { percent: Math.round(zoom * 100) })}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="field-hint">{t('appearance.zoomHint')}</p>
         </section>
+        <SupportCard />
         <DataCard />
         <HelpCard focused={params.section === 'help'} />
       </div>

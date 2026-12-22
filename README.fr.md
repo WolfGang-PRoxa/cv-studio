@@ -44,7 +44,14 @@ Dans les champs de texte long :
 
 ### Paramètres
 
-- **Mises à jour automatiques** (activées par défaut) : au lancement, l'application vérifie les releases GitHub, télécharge la nouvelle version en arrière-plan et l'installe à la fermeture. Un bouton permet aussi de redémarrer immédiatement pour l'installer.
+- **Mises à jour**, une option par étape, toutes activées par défaut :
+  - _Rechercher automatiquement les mises à jour_ : au lancement, puis toutes les heures (de 30 minutes à 24 heures) tant que l'application est ouverte, même dans la zone de notification ;
+  - _Télécharger les mises à jour en arrière-plan_ : désactivé, un bouton « Télécharger » apparaît quand une version est trouvée ;
+  - _Installer à la fermeture de l'application_ : désactivé, la version téléchargée ne s'installe qu'avec « Redémarrer et installer » ;
+  - _Afficher les nouveautés après une mise à jour_ : une fenêtre résume, une seule fois, les changements depuis la version précédente.
+
+  « Rechercher maintenant » et « Redémarrer et installer » restent toujours disponibles. Un poste où les mises à jour automatiques étaient désactivées avant la version 0.13.0 garde tout désactivé.
+
 - **Synchronisation entre postes** : le CV de référence et les CV générés se retrouvent automatiquement sur chacun de ses ordinateurs. Trois choix :
   - _Désactivée_ (par défaut) : les données restent sur le poste ;
   - _Compte GitHub ou Google_ : connexion dans le navigateur avec un compte GitHub ou Google au service de synchronisation de CV Studio (`cv.romainpiau.dev`, un Worker Cloudflare : voir [cloudflare/README.fr.md](cloudflare/README.fr.md)). Le service ne lit que l'identité du compte, puis révoque aussitôt l'accès obtenu ; aucun accès aux dépôts, aux e-mails ou aux fichiers n'est demandé. Un compte GitHub et un compte Google peuvent mener au même compte de synchronisation (« Ajouter un compte Google », ou GitHub, dans la même carte). Le poste reçoit sa propre clé, gardée chiffrée par Windows. Envoi trois secondes après chaque enregistrement, récupération au lancement, au retour sur la fenêtre et toutes les dix minutes. Le service refuse un envoi qui écraserait une version arrivée entre-temps d'un autre poste : l'application refait alors la fusion. Les données sont gardées par le service sans chiffrement de bout en bout. Un CV modifié sur deux postes entre deux synchronisations est conservé en deux exemplaires ; pour le CV de référence, l'application demande quelle version garder et enregistre l'autre dans le dossier de l'application ;
@@ -66,7 +73,7 @@ Dans les champs de texte long :
 
 - **Publication sur GitHub** : dépôt cible (par défaut, celui de l'application) et connexion. L'application utilise le jeton personnel enregistré (chiffré par Windows, jamais transmis à l'interface), sinon celui de GitHub CLI (`gh auth login`). Un jeton à accès précis limité au dépôt, avec la permission « Contents » en lecture et écriture, suffit.
 - **Langue** : anglais ou français, modifiable à tout moment. Une nouvelle installation la demande au premier lancement, en suggérant celle du système ; un poste qui utilisait déjà CV Studio avant la version 0.10.0 reste en français sans rien demander. En anglais, les dates suivent le format britannique (jour/mois), et le journal des erreurs est écrit dans la langue choisie. Le contenu des CV n'est jamais traduit ; les textes fixes d'un CV (boutons de copie et de téléchargement, mode jour/nuit, fenêtre détaillée) suivent sa propre « Langue du document ».
-- **Apparence** : thème de l'application (selon Windows, clair ou sombre).
+- **Apparence** : thème de l'application (selon Windows, clair ou sombre) et taille de l'interface, de 80 à 200 %. Les CV exportés ne dépendent ni de l'un ni de l'autre.
 - **Données** : ouverture du dossier de données, export et import de la base en JSON, restauration de la base d'origine.
 - **Aide** : les raccourcis clavier (ci-dessous), le **Guide d'utilisation** (cette page), ouverture du journal des erreurs ou de son dossier, et « Signaler un problème », qui ouvre une issue déjà remplie sur ce dépôt (voir « Journal des erreurs » ci-dessous). `F1` ouvre les paramètres sur cette carte.
 
@@ -77,11 +84,18 @@ Dans les champs de texte long :
 | `F1`         | Afficher l'aide (**Paramètres → Aide**) ; un second appui revient en arrière       |
 | `Ctrl` + `,` | Ouvrir ou fermer les paramètres (retour à la vue d'avant)                          |
 | `Ctrl` + `W` | Fermer la fenêtre (quitte l'application, ou la cache dans la zone de notification) |
+| `Ctrl` + `=` | Agrandir l'interface (jusqu'à 200 %)                                               |
+| `Ctrl` + `-` | Réduire l'interface (jusqu'à 80 %)                                                 |
+| `Ctrl` + `0` | Interface à 100 %                                                                  |
 | `Ctrl` + `S` | Enregistrer le CV de référence                                                     |
 | `Ctrl` + `Z` | Annuler (CV de référence)                                                          |
 | `Ctrl` + `Y` | Rétablir (CV de référence)                                                         |
 
-`F1`, `Ctrl` + `,` et `Ctrl` + `W` marchent dans toutes les vues, aussi quand le focus est dans l'aperçu du CV, mais pas derrière une fenêtre de dialogue. Quitter l'éditeur avec des modifications non enregistrées demande d'abord confirmation, comme avec la barre latérale.
+`F1`, `Ctrl` + `,` et `Ctrl` + `W` marchent dans toutes les vues, aussi quand le focus est dans l'aperçu du CV, mais pas derrière une fenêtre de dialogue. Quitter l'éditeur avec des modifications non enregistrées demande d'abord confirmation, comme avec la barre latérale. Les raccourcis de taille marchent partout, pavé numérique compris ; la taille est mémorisée.
+
+### Soutien
+
+« Offrir un café », en bas de la barre latérale, ouvre la page [Buy Me a Coffee](https://buymeacoffee.com/wolfgang_proxa) du développeur dans le navigateur.
 
 ## Installation
 
@@ -92,7 +106,7 @@ L'installation se fait pour l'utilisateur courant, sans droits administrateur.
 
 ## Mise à jour
 
-Au lancement, l'application vérifie les releases GitHub, télécharge la nouvelle version en arrière-plan et l'installe à la fermeture (ou tout de suite avec « Redémarrer et installer »). Ce comportement se désactive dans les paramètres ; il suffit alors de télécharger et lancer le nouvel installeur depuis la page [Releases](https://github.com/WolfGang-PRoxa/cv-studio/releases/latest). Les nouveautés de chaque version sont décrites dans le [CHANGELOG](CHANGELOG.fr.md).
+Au lancement, puis toutes les heures, l'application vérifie les releases GitHub, télécharge la nouvelle version en arrière-plan et l'installe à la fermeture (ou tout de suite avec « Redémarrer et installer »), puis affiche les nouveautés. Chaque étape se désactive dans les paramètres ; il suffit alors de télécharger et lancer le nouvel installeur depuis la page [Releases](https://github.com/WolfGang-PRoxa/cv-studio/releases/latest). Les nouveautés de chaque version sont décrites dans le [CHANGELOG](CHANGELOG.fr.md).
 
 ## Données
 
@@ -194,7 +208,9 @@ src/
     ipc.ts              Gestionnaires IPC typés (contrat dans shared/api.ts)
     storage.ts          Lecture et écriture des données
     exporter.ts         Exports PDF, HTML, JSON
-    updater.ts          Mises à jour automatiques (electron-updater)
+    updater.ts          Mises à jour automatiques (electron-updater, testé)
+    whats-new.ts        Nouveautés après une mise à jour, tirées des journaux livrés avec l'application
+    support.ts          Bouton Buy Me a Coffee, que seul le propriétaire des applications peut masquer
     logger.ts           Journal d'erreurs (%APPDATA%\CV Studio\logs)
     log-core.ts         Lignes du journal, rotation et masquage des secrets (testé)
     github.ts           Publication des CV en releases GitHub
@@ -214,7 +230,10 @@ src/
   locales/              en.json et fr.json, les textes de l'interface (mêmes clés, vérifiées par les tests)
   shared/api.ts         Contrat entre l'interface et le processus principal (types)
   shared/i18n.ts        Langue de l'interface : t(), pluriels, dates (testé)
-  shared/keys.ts        Raccourcis clavier de toute la fenêtre : F1, Ctrl + virgule, Ctrl + W (testé)
+  shared/keys.ts        Raccourcis clavier de toute la fenêtre : F1, Ctrl + virgule, Ctrl + W, zoom (testé)
+  shared/zoom.ts        Tailles de l'interface (testé)
+  shared/updates.ts     Réglages des mises à jour et moment de la prochaine recherche (testé)
+  shared/changelog.ts   Lecture des journaux des modifications (testé)
   shared/github-tags.ts Règles des tags des releases de CV
   shared/report.ts      Issue GitHub préremplie pour « Signaler un problème » (testé)
   shared/sync-merge.ts  Fusion à trois versions pour la synchronisation (vérifiée par les tests)
