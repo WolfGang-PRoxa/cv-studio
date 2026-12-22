@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-22
+
 ### Added
 
 - **Settings → Updates** has one option per step, all on by default: check automatically, download in the background, install when the app closes, show what’s new. The app now checks at launch, then every hour (from every 30 minutes to every 24 hours), instead of at launch only. With the automatic download off, a “Download” button appears when a version is found.

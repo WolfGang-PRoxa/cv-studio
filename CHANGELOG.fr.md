@@ -8,6 +8,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-22
+
 ### Ajouts
 
 - **Paramètres → Mises à jour** a une option par étape, toutes activées par défaut : rechercher automatiquement, télécharger en arrière-plan, installer à la fermeture, afficher les nouveautés. L'application cherche maintenant au lancement, puis toutes les heures (de 30 minutes à 24 heures), et plus seulement au lancement. Si le téléchargement automatique est désactivé, un bouton « Télécharger » apparaît quand une version est trouvée.
