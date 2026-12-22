@@ -6,7 +6,7 @@ Windows desktop app to maintain a **reference CV** and generate **variants** of 
 
 The interface is in English, with French always available (Settings › Language).
 
-![CV Studio icon](build/icon.png)
+<img src="build/icon.png" alt="CV Studio icon" width="512">
 
 ## Features
 

@@ -6,7 +6,7 @@ Application de bureau Windows pour tenir à jour un **CV de référence** et en 
 
 L'interface est en anglais, avec le français toujours proposé (Paramètres › Langue).
 
-![Icône de CV Studio](build/icon.png)
+<img src="build/icon.png" alt="Icône de CV Studio" width="512">
 
 ## Fonctionnalités
 
